@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="墨阁 · 小说工坊 0.74.3 架构与发布型录：真实功能模块的数据流、写章到下一章的状态流、界面导览，以及 Git / npm / DSH 社区的发布链路。">
+<title>墨阁 · 架构与发布型录 | 功能模块 × 数据流 × Git × npm</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #F4EEE1;
+    --paper-deep: #EAE0CC;
+    --sheet: #FFFDF7;
+    --sheet-2: #F8F2E6;
+    --ink: #122A34;
+    --ink-2: #3F565C;
+    --muted: #6B7873;
+    --line: #CDBFA7;
+    --line-soft: #E1D7C4;
+    --cinnabar: #B3462F;
+    --gold: #A47B38;
+    --jade: #2C6B60;
+    --sea: #1F5A66;
+    --sea-soft: #E2ECEA;
+    --amber: #98621B;
+    --amber-soft: #F5E8D0;
+    --red-soft: #F4E1D8;
+    --jade-soft: #E1EEE7;
+    --spine-bg: #112B36;
+    --spine-deep: #0C2029;
+    --spine-ink: #F5EBDD;
+    --spine-muted: #A7B9B7;
+    --shadow: 0 24px 50px -34px rgba(18, 42, 52, .62);
+    --serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+    --sans: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    --mono: "Cascadia Code", "Cascadia Mono", Consolas, "Courier New", monospace;
+  }
+  html[data-theme="night"] {
+    color-scheme: dark;
+    --paper: #0E2029;
+    --paper-deep: #09171E;
+    --sheet: #172F39;
+    --sheet-2: #132732;
+    --ink: #F2E9D9;
+    --ink-2: #BDD0CE;
+    --muted: #8EA6A4;
+    --line: #38545B;
+    --line-soft: #25434C;
+    --cinnabar: #E27B60;
+    --gold: #D8AE69;
+    --jade: #7BC1B6;
+    --sea: #7FC7C8;
+    --sea-soft: #153E47;
+    --amber: #E0B36F;
+    --amber-soft: #3D3220;
+    --red-soft: #442820;
+    --jade-soft: #163B34;
+    --spine-bg: #091820;
+    --spine-deep: #061218;
+    --spine-ink: #F2E8D6;
+    --spine-muted: #92A9A7;
+    --shadow: 0 24px 50px -34px rgba(0, 0, 0, .75);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1100px 520px at 84% -8%, rgba(179, 70, 47, .08), transparent 62%),
+      radial-gradient(900px 600px at 8% 90%, rgba(31, 90, 102, .08), transparent 55%),
+      var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 15.5px;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  a { color: inherit; text-decoration-color: var(--gold); text-decoration-thickness: 1px; text-underline-offset: .22em; }
+  a:hover { color: var(--cinnabar); }
+  code, pre, kbd { font-family: var(--mono); }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 4px; }
+  .skip { position: absolute; left: 12px; top: -60px; z-index: 50; background: var(--ink); color: var(--paper); padding: 8px 12px; border-radius: 8px; }
+  .skip:focus { top: 12px; }
+  .shell { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: 100vh; }
+  .spine {
+    position: sticky; top: 0; height: 100vh; overflow: auto;
+    padding: 30px 22px 24px;
+    display: flex; flex-direction: column;
+    background: linear-gradient(180deg, var(--spine-bg), var(--spine-deep));
+    color: var(--spine-ink);
+    border-right: 1px solid rgba(255,255,255,.07);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--spine-ink); }
+  .brand-seal {
+    width: 46px; height: 46px; flex: none; display: grid; place-items: center;
+    border-radius: 8px; background: var(--cinnabar); color: #FFF5E5;
+    font-family: var(--serif); font-size: 28px; font-weight: 700; line-height: 1;
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.22);
+    transform: rotate(-2deg);
+  }
+  .brand b { display: block; font-family: var(--serif); font-size: 20px; letter-spacing: .02em; line-height: 1.25; }
+  .brand small { display: block; font-size: 11px; color: var(--spine-muted); margin-top: 3px; letter-spacing: .04em; }
+  .spine-intro { margin: 24px 2px 0; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.12); font-size: 12.5px; line-height: 1.8; color: var(--spine-muted); }
+  .spine-nav { list-style: none; margin: 34px 0 0; padding: 0; display: grid; gap: 4px; }
+  .spine-nav a {
+    display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: baseline;
+    padding: 9px 9px 9px 11px; border-radius: 9px; border-left: 2px solid transparent;
+    color: var(--spine-muted); text-decoration: none; font-size: 13.5px;
+    transition: background .18s ease, color .18s ease, border-color .18s ease;
+  }
+  .spine-nav a .n { font-family: var(--mono); font-size: 10px; color: var(--gold); }
+  .spine-nav a:hover { color: var(--spine-ink); background: rgba(255,255,255,.06); }
+  .spine-nav a[aria-current="true"] { color: var(--spine-ink); background: rgba(255,255,255,.075); border-left-color: var(--cinnabar); }
+  .spine-foot { margin-top: auto; padding-top: 22px; font-size: 11.5px; color: var(--spine-muted); line-height: 1.8; }
+  .spine-foot .lede-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #72B9A3; margin-right: 6px; box-shadow: 0 0 0 3px rgba(114,185,163,.16); }
+  .spine-foot .pending-dot { background: #E0AD69; box-shadow: 0 0 0 3px rgba(224,173,105,.15); }
+  .main { padding: 26px clamp(22px, 5vw, 64px) 70px; max-width: 1360px; width: 100%; margin: 0 auto; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 30px; font-size: 12px; color: var(--muted); }
+  .toolbar .path { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .toolbar .path b { color: var(--ink-2); font-weight: 600; }
+  .theme-btn {
+    appearance: none; border: 1px solid var(--line); background: var(--sheet); color: var(--ink);
+    padding: 7px 12px; border-radius: 9px; cursor: pointer; font: inherit; font-size: 12px;
+    display: inline-flex; gap: 7px; align-items: center; white-space: nowrap;
+  }
+  .theme-btn:hover { border-color: var(--gold); }
+  .theme-btn .glyph { font-size: 14px; line-height: 1; }
+
+  .hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(310px, .9fr); gap: 46px; align-items: center; padding: 8px 0 30px; }
+  .kicker { margin: 0 0 12px; color: var(--cinnabar); font-size: 12px; font-weight: 700; letter-spacing: .14em; }
+  h1 {
+    font-family: var(--serif); font-weight: 700; margin: 0 0 22px;
+    font-size: clamp(46px, 6.3vw, 80px); line-height: 1.07; letter-spacing: -.025em;
+  }
+  h1 span { display: block; }
+  .hero-lede { margin: 0 0 28px; max-width: 30em; color: var(--ink-2); font-size: 16.5px; line-height: 1.92; }
+  .hero-actions { display: flex; gap: 11px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; text-decoration: none; cursor: pointer;
+    padding: 10px 17px; border-radius: 11px; border: 1px solid var(--ink); background: var(--ink); color: var(--paper);
+    font: inherit; font-size: 13px; font-weight: 700; line-height: 1.5;
+    transition: transform .18s ease, background .18s ease, border-color .18s ease;
+  }
+  .btn:hover { transform: translateY(-1px); color: var(--paper); }
+  .btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+  .btn.ghost:hover { border-color: var(--gold); color: var(--ink); background: var(--sheet); }
+  .hero-aside { position: relative; }
+  .edition-card {
+    position: relative; margin-left: auto; max-width: 410px; padding: 25px 28px 24px 38px;
+    background: var(--sheet); border: 1px solid var(--line); border-radius: 7px 17px 17px 7px;
+    box-shadow: var(--shadow); transform: rotate(1.2deg);
+  }
+  .edition-card::before { content: ""; position: absolute; left: 15px; top: 17px; bottom: 17px; border-left: 1px dashed var(--line); opacity: .9; }
+  .edition-kicker { font-size: 11px; color: var(--muted); letter-spacing: .08em; }
+  .edition-title { font-family: var(--serif); font-size: 28px; font-weight: 700; line-height: 1.35; margin: 6px 0 3px; }
+  .edition-sub { font-size: 12px; color: var(--muted); margin: 0 0 17px; }
+  .edition-rows { display: grid; grid-template-columns: 80px 1fr; gap: 9px 12px; margin: 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 12.5px; }
+  .edition-rows dt { color: var(--muted); }
+  .edition-rows dd { margin: 0; font-weight: 600; line-height: 1.65; }
+  .seal {
+    position: absolute; right: -17px; bottom: -20px; width: 88px; height: 88px; border-radius: 50%;
+    border: 2px solid var(--cinnabar); color: var(--cinnabar); background: var(--paper);
+    display: grid; place-items: center; text-align: center; font-family: var(--serif); font-weight: 700; font-size: 17px; line-height: 1.25;
+    transform: rotate(-9deg); letter-spacing: .04em;
+  }
+  .status-rail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: 8px; }
+  .status { display: flex; gap: 10px; padding: 15px 15px 15px 4px; border-right: 1px solid var(--line); min-width: 0; }
+  .status:last-child { border-right: 0; }
+  .status .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; margin-top: 7px; }
+  .dot.ok, .dot.jade { background: var(--jade); box-shadow: 0 0 0 3px var(--jade-soft); }
+  .dot.wait { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-soft); }
+  .dot.info { background: var(--sea); box-shadow: 0 0 0 3px var(--sea-soft); }
+  .status b { display: block; font-size: 12.5px; line-height: 1.55; white-space: nowrap; }
+  .status span { display: block; font-size: 11px; color: var(--muted); line-height: 1.55; }
+
+  .section { margin-top: 76px; scroll-margin-top: 22px; }
+  .section-head { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 16px; align-items: start; margin-bottom: 22px; }
+  .folio { font-family: var(--serif); font-size: 48px; line-height: 1; color: var(--gold); opacity: .85; font-style: italic; padding-top: 5px; }
+  h2 { font-family: var(--serif); font-size: clamp(28px, 3.5vw, 40px); font-weight: 700; line-height: 1.25; letter-spacing: -.012em; margin: 2px 0 9px; }
+  .lede { margin: 0; max-width: 47em; color: var(--ink-2); font-size: 14.5px; line-height: 1.85; }
+  .figure { margin: 0; padding: 11px; background: var(--sheet); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); overflow: hidden; }
+  .figure img { display: block; width: 100%; height: auto; border-radius: 13px; }
+  .figure figcaption { padding: 10px 8px 2px; font-size: 12px; color: var(--muted); line-height: 1.65; }
+  .split { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr); gap: 22px; margin-top: 22px; align-items: start; }
+  .card { background: var(--sheet); border: 1px solid var(--line); border-radius: 18px; padding: 22px 24px; min-width: 0; }
+  .card h3 { font-family: var(--serif); font-size: 21px; line-height: 1.4; margin: 0 0 4px; }
+  .card .sub { margin: 0 0 16px; color: var(--muted); font-size: 12px; line-height: 1.65; }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+  .steps li { counter-increment: step; position: relative; margin-left: 11px; padding: 0 0 17px 39px; border-left: 1px solid var(--line); }
+  .steps li:last-child { padding-bottom: 0; border-left-color: transparent; }
+  .steps li::before {
+    content: counter(step, decimal-leading-zero); position: absolute; left: -12px; top: 0;
+    width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%;
+    background: var(--paper); border: 1px solid var(--line); color: var(--cinnabar); font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+  }
+  .steps b { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-size: 13.5px; line-height: 1.55; }
+  .steps p { margin: 3px 0 0; color: var(--ink-2); font-size: 12.5px; line-height: 1.75; }
+  .pill { display: inline-flex; align-items: center; white-space: nowrap; border-radius: 999px; padding: 1px 8px; font-size: 10px; font-weight: 700; line-height: 1.6; letter-spacing: .02em; }
+  .pill.ok { background: var(--jade-soft); color: var(--jade); }
+  .pill.wait { background: var(--amber-soft); color: var(--amber); }
+  .pill.info { background: var(--sea-soft); color: var(--sea); }
+  .pill.no { background: var(--red-soft); color: var(--cinnabar); }
+  .note { margin: 14px 0 0; padding: 12px 15px; border-left: 3px solid var(--gold); border-radius: 0 11px 11px 0; background: var(--sheet-2); color: var(--ink-2); font-size: 12.5px; line-height: 1.75; }
+  .note strong { color: var(--ink); }
+  .note.warn { border-left-color: var(--cinnabar); }
+  .note.quiet { border-left-color: var(--line); }
+
+  .code-card { margin-top: 14px; background: #0D222B; color: #E9E3D5; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,.08); }
+  .code-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px 8px 15px; background: rgba(255,255,255,.045); color: #9DB5B3; font-size: 11px; }
+  .copy { appearance: none; font: inherit; font-size: 10.5px; color: #E8E3D7; background: transparent; border: 1px solid rgba(255,255,255,.2); border-radius: 7px; padding: 3px 9px; cursor: pointer; white-space: nowrap; }
+  .copy:hover { background: rgba(255,255,255,.09); }
+  .code-card pre { margin: 0; padding: 14px 16px; overflow: auto; font-size: 12px; line-height: 1.85; }
+  .code-card code { color: #EAE3D5; }
+  .receipts { display: grid; gap: 9px; margin-top: 14px; font-size: 12px; }
+  .receipt { display: grid; grid-template-columns: 88px minmax(0,1fr); gap: 10px; padding: 8px 0; border-top: 1px solid var(--line-soft); align-items: baseline; }
+  .receipt:first-child { border-top: 0; }
+  .receipt dt { color: var(--muted); }
+  .receipt dd { margin: 0; overflow-wrap: anywhere; }
+  .receipt a { font-weight: 600; }
+  .mono { font-family: var(--mono); font-size: 11px; }
+
+  .pr-board { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 22px; margin-top: 20px; align-items: start; }
+  .pr-card h3 { font-family: var(--serif); font-size: 23px; margin: 0 0 5px; line-height: 1.35; }
+  .pr-card .meta { font-size: 12px; color: var(--muted); margin: 0 0 13px; }
+  .check-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 9px; }
+  .check-list li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 11px; background: var(--paper); font-size: 12.5px; line-height: 1.65; }
+  .check-list li .mark { flex: none; width: 21px; height: 21px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; margin-top: 1px; }
+  .check-list li .mark.ok { background: var(--jade-soft); color: var(--jade); }
+  .check-list li .mark.wait { background: var(--amber-soft); color: var(--amber); }
+  .check-list li b { display: block; font-size: 12.5px; }
+  .check-list li span { display: block; color: var(--ink-2); font-size: 11.5px; margin-top: 1px; }
+  blockquote.gate-quote { margin: 13px 0 0; padding: 13px 15px; background: var(--amber-soft); border-radius: 11px; border-left: 3px solid var(--amber); color: var(--ink-2); font-size: 11.5px; line-height: 1.75; }
+  blockquote.gate-quote b { color: var(--ink); }
+
+  .steps-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 22px; margin-top: 22px; }
+  .mini-step { padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--sheet); min-width: 0; }
+  .mini-step .label { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13.5px; margin-bottom: 3px; }
+  .mini-step .label .num { font-family: var(--mono); color: var(--cinnabar); font-size: 10.5px; }
+  .mini-step p { margin: 0; color: var(--ink-2); font-size: 12px; line-height: 1.75; }
+  .mini-step .code-card { margin-top: 10px; }
+  .mini-step .code-card pre { font-size: 11px; padding: 10px 12px; line-height: 1.7; }
+
+  .tour-note { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0 0 16px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 9px; color: var(--muted); font-size: 11.5px; background: var(--sheet-2); }
+  .tour-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 22px; }
+  .tour-card { background: var(--sheet); border: 1px solid var(--line); border-radius: 20px; padding: 12px; box-shadow: var(--shadow); min-width: 0; }
+  .mock { overflow: hidden; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; font-size: 11.5px; line-height: 1.55; color: var(--ink); }
+  .mock-bar { display: flex; align-items: center; gap: 8px; padding: 8px 11px; background: var(--sheet); border-bottom: 1px solid var(--line); font-size: 10.5px; color: var(--muted); }
+  .mock-bar .dots { display: flex; gap: 4px; margin-right: 2px; }
+  .mock-bar .dots i { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+  .mock-bar .spacer { margin-left: auto; font-size: 9.5px; color: var(--gold); font-family: var(--mono); }
+  .mock-body { padding: 15px 16px 16px; }
+  .mock h4 { font-family: var(--serif); font-size: 16px; line-height: 1.4; margin: 0 0 4px; }
+  .mock .tiny { font-size: 10px; color: var(--muted); margin: 0 0 9px; line-height: 1.6; }
+  .mock .subhead { font-size: 10px; color: var(--muted); margin: 10px 0 5px; font-weight: 600; }
+  .mock .form-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  .mock .form-row.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mock .field { min-width: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--sheet); padding: 5px 7px; font-size: 10px; color: var(--ink); line-height: 1.5; }
+  .mock .field b { display: block; font-size: 8.5px; color: var(--muted); font-weight: 600; margin-bottom: 1px; }
+  .mock .chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0; }
+  .mock .chip { border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; background: var(--sheet); font-size: 9.5px; line-height: 1.6; color: var(--ink-2); }
+  .mock .chip.on { border-color: var(--sea); background: var(--sea-soft); color: var(--sea); font-weight: 700; }
+  .mock .warn-box { display: flex; align-items: center; justify-content: space-between; gap: 8px; border: 1px solid var(--amber); background: var(--amber-soft); color: var(--amber); border-radius: 7px; padding: 6px 8px; font-size: 9.5px; line-height: 1.6; margin-top: 9px; }
+  .mock .mock-btn { flex: none; border: 1px solid var(--ink); background: var(--ink); color: var(--paper); border-radius: 6px; padding: 2px 7px; font-size: 9.5px; font-weight: 700; white-space: nowrap; }
+  .mock.dark { background: #122A34; border-color: #27434D; color: #F3EBDD; }
+  .mock.dark .mock-bar { background: #0C2029; border-bottom-color: #27434D; color: #9DB4B2; }
+  .mock.dark .mock-bar .dots i { background: #45606A; }
+  .mock.dark .mock-bar .spacer { color: #E1B47A; }
+  .mock.dark .live-kicker { color: #E7AD91; font-size: 10px; font-weight: 700; margin: 0 0 3px; }
+  .mock.dark .live-title { font-family: var(--serif); font-size: 19px; font-weight: 700; line-height: 1.4; margin: 0 0 3px; color: #F4EDDF; }
+  .mock.dark .live-count { font-size: 10px; color: #9DB4B2; margin: 0 0 10px; }
+  .mock.dark .prose { font-family: var(--serif); font-size: 12.5px; line-height: 1.95; color: #ECE5D8; margin: 0 0 10px; padding-left: 12px; border-left: 2px solid #B3462F; }
+  .mock.dark .prose .dim { color: #9DB4B2; }
+  .mock.dark .live-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid #27434D; padding-top: 8px; font-size: 9.5px; color: #9DB4B2; }
+  .mock.dark .live-foot b { color: #F4EDDF; font-weight: 600; }
+  .mock.preview .summary-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .mock.preview .summary-chips span { border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 9px; color: var(--ink-2); background: var(--sheet); }
+  .mock.preview .impact { border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; background: var(--sheet); margin-top: 7px; }
+  .mock.preview .impact b { display: block; font-size: 11px; line-height: 1.55; margin-bottom: 2px; }
+  .mock.preview .impact p { margin: 0; font-size: 9.8px; line-height: 1.7; color: var(--ink-2); }
+  .mock.preview .preview-foot { font-size: 9.5px; color: var(--muted); margin: 8px 0 0; }
+  .mock.console .status-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line-soft); font-size: 10.5px; }
+  .mock.console .status-row:last-of-type { border-bottom: 0; }
+  .mock.console .status-row .left b { display: block; font-size: 11px; margin-bottom: 1px; }
+  .mock.console .status-row .left span { display: block; font-size: 9.5px; color: var(--muted); }
+  .mock.console .term { margin-top: 9px; padding: 8px 10px; background: #0D222B; color: #E9E3D5; border-radius: 7px; font-family: var(--mono); font-size: 9px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .tour-caption { padding: 12px 4px 2px; }
+  .tour-caption b { display: block; font-size: 14px; margin-bottom: 2px; }
+  .tour-caption p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+
+  .boundary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+  .boundary { background: var(--sheet); border: 1px solid var(--line); border-radius: 16px; padding: 19px 20px 18px; min-width: 0; }
+  .boundary h3 { font-family: var(--serif); font-size: 18px; line-height: 1.4; margin: 0 0 7px; }
+  .boundary p { font-size: 12.5px; color: var(--ink-2); line-height: 1.75; margin: 0; }
+  .boundary ul { margin: 0; padding-left: 1.1em; color: var(--ink-2); font-size: 12.5px; line-height: 1.8; }
+  .boundary li { margin: 3px 0; }
+  .boundary .stamp-line { display: inline-block; margin-top: 11px; font-size: 10.5px; color: var(--muted); border-top: 1px solid var(--line-soft); padding-top: 7px; }
+  .footer { display: flex; justify-content: space-between; gap: 18px 30px; flex-wrap: wrap; align-items: flex-start; margin-top: 72px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; line-height: 1.8; }
+  .footer-links { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .footer a { color: var(--ink); font-weight: 600; text-decoration-color: var(--gold); }
+  .copy-status { position: fixed; right: 20px; bottom: 20px; z-index: 20; background: var(--ink); color: var(--paper); border-radius: 10px; padding: 9px 14px; font-size: 12px; box-shadow: var(--shadow); opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .2s ease, transform .2s ease; }
+  .copy-status.show { opacity: 1; transform: translateY(0); }
+  @media (max-width: 1080px) {
+    .shell { grid-template-columns: 220px minmax(0, 1fr); }
+    .hero { grid-template-columns: 1fr; gap: 28px; }
+    .edition-card { margin: 0 auto; }
+    .split, .pr-board { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 840px) {
+    .shell { display: block; }
+    .spine { position: relative; height: auto; padding: 18px 18px 13px; border-right: 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .brand-seal { width: 38px; height: 38px; font-size: 23px; }
+    .brand b { font-size: 18px; }
+    .spine-intro, .spine-foot { display: none; }
+    .spine-nav { display: flex; gap: 4px; margin-top: 14px; overflow-x: auto; padding-bottom: 3px; scrollbar-width: thin; }
+    .spine-nav li { flex: none; }
+    .spine-nav a { display: block; padding: 6px 10px; border-left: 0; border-bottom: 2px solid transparent; white-space: nowrap; font-size: 12.5px; border-radius: 6px 6px 2px 2px; }
+    .spine-nav a .n { display: none; }
+    .spine-nav a[aria-current="true"] { border-left-color: transparent; border-bottom-color: var(--cinnabar); }
+    .main { padding: 20px 18px 50px; }
+    .toolbar { margin-bottom: 20px; align-items: flex-start; }
+    .hero { padding-top: 4px; }
+    .hero-lede { font-size: 15px; }
+    .edition-card { transform: none; max-width: none; padding-left: 30px; }
+    .edition-card::before { left: 11px; }
+    .seal { right: -4px; bottom: -16px; width: 78px; height: 78px; font-size: 15px; }
+    .status-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .status { padding: 12px 10px 12px 2px; border-bottom: 1px solid var(--line); }
+    .status:nth-child(2n) { border-right: 0; }
+    .status:nth-last-child(-n+2) { border-bottom: 0; }
+    .section { margin-top: 56px; }
+    .section-head { grid-template-columns: 1fr; gap: 2px; margin-bottom: 17px; }
+    .folio { font-size: 32px; padding-top: 0; }
+    .steps-grid, .tour-grid, .boundary-grid { grid-template-columns: 1fr; }
+    .card { padding: 19px 17px; }
+    .figure { padding: 7px; border-radius: 16px; }
+    .figure figcaption { padding: 8px 5px 1px; }
+    .receipt { grid-template-columns: 72px minmax(0, 1fr); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<div class="shell">
+  <aside class="spine" aria-label="发布型录目录">
+    <a class="brand" href="#overview" aria-label="墨阁发布型录，回到总览">
+      <span class="brand-seal" aria-hidden="true">墨</span>
+      <span><b>发布型录</b><small>墨阁 · 小说工坊 0.74.3</small></span>
+    </a>
+    <p class="spine-intro">同一份源稿，走两条发行轨：Git 留下可追溯的源版，npm 装订分发的成册。</p>
+    <nav aria-label="页面章节">
+      <ol class="spine-nav">
+        <li><a href="#overview" data-nav="overview"><span class="n">00</span><span>总览</span></a></li>
+        <li><a href="#architecture" data-nav="architecture"><span class="n">01</span><span>模块地图</span></a></li>
+        <li><a href="#lifecycle" data-nav="lifecycle"><span class="n">02</span><span>章节数据流</span></a></li>
+        <li><a href="#git" data-nav="git"><span class="n">03</span><span>Git 源版</span></a></li>
+        <li><a href="#npm" data-nav="npm"><span class="n">04</span><span>npm 发行</span></a></li>
+        <li><a href="#community" data-nav="community"><span class="n">05</span><span>社区刊登</span></a></li>
+        <li><a href="#tour" data-nav="tour"><span class="n">06</span><span>界面导览</span></a></li>
+        <li><a href="#boundary" data-nav="boundary"><span class="n">07</span><span>边界与凭据</span></a></li>
+      </ol>
+    </nav>
+    <div class="spine-foot">
+      <div><span class="lede-dot"></span>Git 源版 · 已公开</div>
+      <div><span class="lede-dot pending-dot"></span>npm 发行 · 待登录</div>
+      <div style="margin-top:12px;opacity:.75">2026-12-28 · 0.74.3</div>
+    </div>
+  </aside>
+
+  <main id="main" class="main">
+    <div class="toolbar">
+      <div class="path"><span>墨阁 · 小说工坊</span><span aria-hidden="true">/</span><span>架构与发布型录</span><span aria-hidden="true">/</span><b>数据流 × Git × npm</b></div>
+      <button type="button" class="theme-btn" id="themeBtn" aria-label="切换纸本或夜色主题"><span class="glyph" aria-hidden="true">◐</span><span id="themeLabel">夜色</span></button>
+    </div>
+
+    <header class="hero" id="overview">
+      <div class="hero-copy">
+        <p class="kicker">墨阁 · 小说工坊 · 模块与数据流</p>
+        <h1><span>从一句话，</span><span>到一章的闭环。</span></h1>
+        <p class="hero-lede">作者工作台与 Agent 入口只负责发起；Forge 把书盘的设定、章纲、人物视界、摘要与账本装配成上下文，交给模型生成；确定性门、版本、审校、定稿与回写再把结果写回同一书工作区。下面先看插件自身如何运转，再看 Git / npm 如何把这份原稿公开发行。</p>
+        <div class="hero-actions">
+          <a class="btn" href="#architecture">看整体模块图</a>
+          <a class="btn ghost" href="#lifecycle">跟一章走一遍</a>
+          <a class="btn ghost" href="#git">发布链路</a>
+        </div>
+      </div>
+      <aside class="hero-aside" aria-label="架构型录卡">
+        <div class="edition-card">
+          <div class="edition-kicker">架构型录 · 0.74.3 · 2026-12-28</div>
+          <div class="edition-title">墨阁 · 小说工坊</div>
+          <p class="edition-sub">从作者操作到书盘落盘的七层数据流</p>
+          <dl class="edition-rows">
+            <dt>入口</dt><dd><span class="mono">client / panel / tools / commands / skills</span></dd>
+            <dt>编排</dt><dd><span class="mono">Forge · lib/pipeline.js</span> + 领域 mixins</dd>
+            <dt>事实源</dt><dd><span class="mono">book.toml / outline / bible / chapters / ledger</span></dd>
+            <dt>发布</dt><dd>Git 已公开 · npm 待登录 · 社区 PR #27598</dd>
+          </dl>
+          <div class="seal" aria-label="状态：数据可追溯">有迹<br>可循</div>
+        </div>
+      </aside>
+    </header>
+
+    <div class="status-rail" aria-label="当前发布状态">
+      <div class="status"><span class="dot ok"></span><div><b>Git 源版已公开</b><span>main 已写入 · MIT · dsh-plugin topic</span></div></div>
+      <div class="status"><span class="dot jade"></span><div><b>社区 PR #27598 已开</b><span>普通 check 通过 · 等待维护者审阅</span></div></div>
+      <div class="status"><span class="dot wait"></span><div><b>Submission gate 等待 1 天</b><span>唯一失败：仓库年龄 0.0/1 天 · 自动复检</span></div></div>
+      <div class="status"><span class="dot info"></span><div><b>npm 发行尚未开始</b><span>等待 npm login · 之后才 npm publish</span></div></div>
+    </div>
+
+    <section class="section" id="architecture" aria-labelledby="architectureTitle">
+      <div class="section-head">
+        <div class="folio" aria-hidden="true">01</div>
+        <div>
+          <h2 id="architectureTitle">整体模块图：谁在读，谁在写</h2>
+          <p class="lede">这张图按实际文件与方法绘制：作者工作台和 Agent 入口只负责发起，<span class="mono">Forge</span> 是唯一编排器；上下文、提示词、规则、模型、运行观测与专题模块各自分工；所有读写最终都落在同一个书工作区。</p>
+        </div>
+      </div>
+      <figure class="figure">
+        <img src="assets/plugin-architecture-flow.svg" width="1400" height="1160" alt="墨阁小说工坊功能模块与底层数据流：入口层包括 client/client.js、lib/panel.js、lib/tools.js、lib/commands.js、index.js；统一进入 Forge（lib/pipeline.js）编排层，按阶段调用上下文装配 context.js/context-bus.js、工艺技能与提示词规则 prompts/length-policy/prose/gates/review-freshness、模型适配 lib/llm.js、运行观测 lib/runs.js；专题模块包括 world/world-epoch/map、foundation/beats/narrative/canon/proposals、minds/performance/retrieval/references/series、memory/signals/maintenance/export/epub/zip/quality/find；所有读写落到 book.toml、outline、bible、chapters/.chNNN、ledger 与 references/series。">
+        <figcaption>图 01 · 插件功能模块与底层数据流。入口只做适配与校验，Forge 编排阶段、上下文、模型、门禁与落盘；书工作区是唯一事实来源。</figcaption>
+      </figure>
+      <div class="split">
+        <div class="card">
+          <h3>一次调用的读路径与写路径</h3>
+          <p class="sub">以写章为例，其他阶段共用同一条结构：入口 → Forge → 装配 → 模型 → 落盘 → 再读取。</p>
+          <ol class="steps">
+            <li><b>入口只做包装 <span class="pill info">入口层</span></b><p><span class="mono">client</span> 用 fetch 调 <span class="mono">/api/novel-forge/*</span>；模型走 <span class="mono">tools.js</span> 的 20 个工具；作者可走 <span class="mono">commands.js</span> 的 5 个斜杠命令。参数校验后进入 <span class="mono">Forge</span>，同一本书的写操作由 <span class="mono">withBookLock</span> 串行。</p></li>
+            <li><b>从书盘取真实数据再装配 <span class="pill info">读路径</span></b><p><span class="mono">book.js collectBook</span> 读取 <span class="mono">book.toml</span>、outline 蓝图/章纲、bible 设定、chapters 版本与 ledger 账本；<span class="mono">context.js</span> / <span class="mono">context-bus.js</span> 按角色选角、预算、pinned 规则装配上下文，并把来源版本写进 <span class="mono">ledger/context/&lt;id&gt;.json</span> 收据。</p></li>
+            <li><b>提示词与确定性规则一起给模型 <span class="pill info">模型</span></b><p><span class="mono">length-policy.js</span> 解析本书策略为 rules；<span class="mono">prompts*.js</span> 组 system/user；<span class="mono">lib/llm.js</span> 包住 <span class="mono">ctx.llm.stream</span>，产出完整文本/JSON、usage 账本与运行事件。写作外还有审校/返修/摘要/规划等不同 profile。</p></li>
+            <li><b>结果原子落盘，下一次调用重新读取 <span class="pill ok">写路径</span></b><p>版本、审校报告、信号、facts、canon、摘要、maintenance 都经 <span class="mono">writeTextAtomic</span> / <span class="mono">appendFile</span> 写入书盘。没有写进版本集、outline、bible 或 ledger 的结果，对下一次 <span class="mono">collectBook</span> 就不存在。</p></li>
+            <li><b>专题模块由 Forge 按阶段调用 <span class="pill info">分工</span></b><p>world / foundation / beats / canon / minds / performance / references / series 负责领域数据；memory 负责定稿后回写；export / epub / zip 负责出口；ai / ai-cards / proposals 负责辅助草案与待确认提案。它们不另建影子库。</p></li>
+          </ol>
+        </div>
+        <div class="card">
+          <h3>四条边界，看懂真实状态</h3>
+          <p class="sub">架构图里最容易被误读的四件事。</p>
+          <dl class="receipts">
+            <div class="receipt"><dt>唯一事实源</dt><dd>书盘就是数据库。策略在 <span class="mono">book.toml [tuning]</span>，正文在 <span class="mono">chapters/.chNNN/</span>，账本在 <span class="mono">ledger/</span>；所有读取从磁盘汇总，不拿内存状态当正史。</dd></div>
+            <div class="receipt"><dt>实时预览 ≠ 正文</dt><dd><span class="mono">llm-live</span> → <span class="mono">RunManager.run.live</span> 只在内存；不占 events/seq、不写盘、不进版本、上下文或导出。正文只在完整返回、规范化后才成为新的 <span class="mono">vN-*.md</span>。</dd></div>
+            <div class="receipt"><dt>参考 ≠ 正史</dt><dd><span class="mono">references/</span> 是只读快照证据，仅进入上下文解释；<span class="mono">series</span> 只读已发布的冻结正史 revision；角色心智是「截至上一章」的私有视界，不等于作者设定。</dd></div>
+            <div class="receipt"><dt>策略只解析一处</dt><dd><span class="mono">resolveLengthPolicy(book.meta)</span> 是字数门唯一口径：提示词、<span class="mono">scanProse</span>、写后压缩/补足、返修、<span class="mono">finalizeGuard</span> 都消费它；旧书无新字段按 legacy 不追溯。</dd></div>
+            <div class="receipt"><dt>运行观测可回放</dt><dd><span class="mono">RunManager</span> 保存事件、步骤与快照到 <span class="mono">ledger/runs/</span>；面板 650ms 轮询 <span class="mono">/run</span> 取当次响应里附带的 live。刷新后由运行快照续接，live 本身不恢复。</dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="note"><strong>验证范围：</strong>20 套离线测试 1544/1544、DSH 0.4.0-rc.1 宿主契约 6/6；真实付费模型长篇质量与带认证的真实面板截图仍未验收。本图是源码级结构，不是生成质量证明。</div>
+    </section>
+
+    <section class="section" id="lifecycle" aria-labelledby="lifecycleTitle">
+      <div class="section-head">
+        <div class="folio" aria-hidden="true">02</div>
+        <div>
+          <h2 id="lifecycleTitle">跟着一章走：写章 → 审校 → 定稿 → 下一章</h2>
+          <p class="lede">这是插件最核心的一条真实数据流，对应 <span class="mono">writeChapter</span> / <span class="mono">reviewChapter</span> / <span class="mono">reviseChapter</span> / <span class="mono">finalizeChapter</span> / <span class="mono">afterFinalize</span>。每一步都能在书盘上找到产物或收据；门禁失败时，链会在明确的边上停下，不会悄悄写 <span class="mono">main.md</span>。</p>
+        </div>
+      </div>
+      <figure class="figure">
+        <img src="assets/plugin-chapter-lifecycle-flow.svg" width="1440" height="983" alt="章节生命周期真实数据流：writeChapter 读取书工作区，context 装配上下文并写 ledger/context 收据，prompts 与 llm 生成正文；vN-writer、vN-fix、vN-author 版本只增，scanProse 与 length-policy 检查，repair/compress/expand 采用合格结果；reviewChapter 写 review-chNNN 报告与 latest JSON 和 signals，review-freshness 绑定 text_hash、outline_hash、reviewer_version、reviewer_model/target、world_epoch；revise/rewrite 出新版本；finalizeChapter 的 finalizeGuard 判定，通过才写 main.md、meta.toml、appearances/matrix/batch，force 才越过且 ledger/forced.jsonl 留痕；afterFinalize 写 facts、canon、character-minds、rolling、story-so-far、rolling-volume，失败留 maintenance.json，最后下一章 n+1 重新进入上下文闭环。">
+        <figcaption>图 02 · 章节生命周期真实数据流与文件产物。绿色虚线与箭头是 n+1 章闭环，红色虚线是审校报告与上游指纹的绑定。</figcaption>
+      </figure>
+      <div class="split">
+        <div class="card">
+          <h3>五个阶段，一条可回放的数据链</h3>
+          <p class="sub">每个箭头都对应 pipeline.js 中的真实调用或落盘。</p>
+          <ol class="steps">
+            <li><b>取数 → 装配 → 生成 <span class="pill info">writeChapter</span></b><p>读取章节章纲、事实、正史快照、角色视界、参演 brief、前章信号、关联章节、滚动摘要与参考证据；<span class="mono">buildContextPack</span> → <span class="mono">llm.complete</span>。<span class="mono">ledger/context/chNNN-write-*.json</span> 记下每个来源的版本哈希。</p></li>
+            <li><b>成版本 + 确定性扫描 + 自动修复 <span class="pill info">版本集</span></b><p>原文经规范化写 <span class="mono">chapters/.chNNN/vN-writer.md</span>；<span class="mono">scanProse</span> 按本书策略报 <span class="mono">TOO_SHORT_TARGET</span> block、<span class="mono">TOO_LONG</span> warn/block 与其它硬伤。超长先 compress/repair，短稿在开下限门时 expand；采用需满足「非空、无新 block、确实变短/变长、≤ trigger」，拒绝原因留历史。版本文件只增不改。</p></li>
+            <li><b>审校报告 + 返修 + 新鲜度 <span class="pill info">review / revise</span></b><p><span class="mono">reviewChapter</span> 用当前候选正文、pack、scan、接缝提示与确定性叙事审计调 <span class="mono">llm.completeJson</span>，写 <span class="mono">ledger/review-chNNN-&lt;ts&gt;.md</span>、<span class="mono">review-chNNN.latest.json</span> 与 <span class="mono">ledger/signals/chNNN.json</span>。报告绑定 text_hash / outline_hash / reviewer_version / reviewer_model / reviewer_target / world_epoch；<span class="mono">reviseChapter</span> 读最新问题清单，写 <span class="mono">vN-fix.md</span> 后再审，轮次上限防止原地打转。</p></li>
+            <li><b>定稿门 + 落盘 <span class="pill ok">finalizeChapter</span></b><p><span class="mono">finalizeGuard</span> 校验审校新鲜度、审校结论、<span class="mono">scanProse</span> 硬门、章纲/接缝/叙事不变量；通过才写 <span class="mono">chapters/.chNNN/main.md</span> 与 <span class="mono">meta.toml</span>（status=final、current{version,hash}、versions[]、word_target）。不通过返回 <span class="mono">needsReview/reasons</span>；<span class="mono">force</span> 才越过并把理由追加到 <span class="mono">ledger/forced.jsonl</span>。<span class="mono">skipReview</span> 不豁免确定性字数硬门。</p></li>
+            <li><b>定稿后回写 + 下一章闭环 <span class="pill ok">afterFinalize</span></b><p><span class="mono">ensureMaintenance</span> 先登记待办；<span class="mono">writeBackFacts</span> 让模型从正文抽取事实变化与角色视角，写 <span class="mono">ledger/facts.jsonl</span>、<span class="mono">ledger/character-minds/</span> 与覆盖状态；<span class="mono">ledger/canon.json</span> 重建正史快照；滚动摘要写 <span class="mono">outline/rolling.md</span>、追加 <span class="mono">story-so-far.md</span>、长书窗口写 <span class="mono">rolling-volume.md</span>。失败保持 <span class="mono">ledger/maintenance.json</span> pending，下次 <span class="mono">resumeMaintenance</span> 补做；这些落盘就是第 n+1 章写作时读取的新输入。</p></li>
+          </ol>
+        </div>
+        <div class="card">
+          <h3>在书盘上找得到的结果</h3>
+          <p class="sub">图里每个节点最终都对应这些文件或字段；没有落盘的结果不算完成。</p>
+          <dl class="receipts">
+            <div class="receipt"><dt>策略/规模</dt><dd><span class="mono">book.toml</span>：target_words / chapter_words / target_chapters / [tuning] 三阈值、模式、模型、预算</dd></div>
+            <div class="receipt"><dt>过程版本</dt><dd><span class="mono">chapters/.chNNN/vN-writer.md · vN-fix.md · vN-author.md · meta.toml</span></dd></div>
+            <div class="receipt"><dt>定稿</dt><dd><span class="mono">chapters/.chNNN/main.md</span> + <span class="mono">meta.toml</span>（status=final、current hash/version、versions[]）</dd></div>
+            <div class="receipt"><dt>审校/信号</dt><dd><span class="mono">ledger/review-chNNN-&lt;ts&gt;.md</span> · <span class="mono">review-chNNN.latest.json</span> · <span class="mono">ledger/signals/chNNN.json</span></dd></div>
+            <div class="receipt"><dt>上下文收据</dt><dd><span class="mono">ledger/context/&lt;id&gt;.json</span>（sourceVersions、块字节、选角理由、截断/固定块）</dd></div>
+            <div class="receipt"><dt>回写与正史</dt><dd><span class="mono">ledger/facts.jsonl</span> · <span class="mono">ledger/canon.json</span> · <span class="mono">ledger/character-minds/</span> · <span class="mono">ledger/mind-coverage.json</span></dd></div>
+            <div class="receipt"><dt>前情/摘要</dt><dd><span class="mono">outline/rolling.md</span> · <span class="mono">outline/rolling-volume.md</span> · <span class="mono">outline/story-so-far.md</span>（只追加）</dd></div>
+            <div class="receipt"><dt>强制与重试</dt><dd><span class="mono">ledger/forced.jsonl</span>（force 理由）· <span class="mono">ledger/maintenance.json</span>（待补/重试）</dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="note quiet"><strong>为什么它是一条闭环：</strong><span class="mono">afterFinalize</span> 写回的 facts / canon / minds / rolling / story-so-far，会被下一章 <span class="mono">writeChapter(n+1)</span> 的 <span class="mono">collectBook → buildContextPack</span> 再读取；前章审校信号也经 <span class="mono">topSignalsForNext</span> 进入下一章提示。没有这步回写，模型就只剩一本越来越长的空壳设定。</div>
+    </section>
+
+    <section class="section" id="git" aria-labelledby="gitTitle">
+      <div class="section-head">
+        <div class="folio" aria-hidden="true">03</div>
+        <div>
+          <h2 id="gitTitle">Git 源版：先让原稿站住</h2>
+          <p class="lede">从本地工作区到公开仓库，实际发生的是「暂存树 → 快照提交 → 对象写入 → 可引用版本」。本次的 HTTPS push 被旧凭据拦住，于是真实路径走 GitHub REST；数据结果一致，但经过了 219 个 blob 的重组。</p>
+        </div>
+      </div>
+      <figure class="figure">
+        <img src="assets/git-publish-flow.svg" width="1240" height="742" alt="Git 发布数据流：源工作区经 prepare-release 生成 219 文件暂存树和本地提交；git push 因旧凭据 401，改由 gh keyring 与 GitHub REST 写入（Contents API 引导、Git Data API 的 blobs/tree/commit/ref、Contents API 更新 LICENSE 与 README），再验证公开仓库；社区流程从 upstream main fork 分支、提交投稿 YAML 并开 PR #27598。">
+        <figcaption>图 01 · Git 源版与社区 PR 的完整数据流。正常入口与实况路径并列，红色是实际遇到的 401，绿色是最终可引用的公开仓库。</figcaption>
+      </figure>
+
+      <div class="split">
+        <div class="card">
+          <h3>实际发生了什么</h3>
+          <p class="sub">每一步都对应一个可验证的远端状态或本地对象。</p>
+          <ol class="steps">
+            <li><b>生成暂存树 <span class="pill ok">完成</span></b><p><span class="mono">prepare-release.mjs</span> 从源工作区复制白名单文件，改名 <span class="mono">dsh-moge-novel-forge</span>，清掉本机路径，写入 repository / homepage / engines。产出 219 个文件的可提交目录。</p></li>
+            <li><b>本地快照提交 <span class="pill ok">完成</span></b><p>暂存目录单独 <span class="mono">git init -b main</span>，作者为 lovedang 的 noreply 邮箱；第一次提交 <span class="mono">1a7bcbd</span>，纯 MIT LICENSE 校正为 <span class="mono">acdc022</span>。没有带入 novels、.tmp 或旧交接文档。</p></li>
+            <li><b>git push 的 401 <span class="pill no">实际故障</span></b><p>公开仓库由 <span class="mono">gh repo create</span> 建好，仍是空仓库；本机 Git 走 HTTPS push 时，旧 Git Credential Manager 凭据返回 401。临时令牌对 GitHub REST 的 <span class="mono">/user</span> 返回 200，但推送仍未成功，因此不改历史、改走 API。</p></li>
+            <li><b>GitHub REST 写入 <span class="pill ok">完成</span></b><p>使用 <span class="mono">gh</span> 的 keyring OAuth 令牌，只在内存中发请求。先用 Contents API 写 README 作引导提交（空仓库的 Git Data blobs 端点会返回 409），再用 Git Data API 批量创建 219 个 blob、tree、commit，并更新 <span class="mono">refs/heads/main</span>。</p></li>
+            <li><b>可引用版本验收 <span class="pill ok">完成</span></b><p>远端回读 <span class="mono">package.json</span>：包名、0.74.3、MIT、<span class="mono">dsh.bundle</span> 与 repository 一致；仓库非空，topics 含 <span class="mono">dsh-plugin</span>。纯 MIT LICENSE 被 GitHub 识别为 <span class="mono">mit</span>。随后社区分支、YAML、PR 都基于同一个公开源。</p></li>
+          </ol>
+          <div class="note quiet"><strong>故障分支的结论：</strong>Git 提交对象仍在本地；远端是通过同一份文件树重建的。旧 GCM 凭据不再使用，后续要本机 push 请先清理旧 GitHub 凭据并重新 <span class="mono">gh auth setup-git</span>。</div>
+        </div>
+        <div class="card">
+          <h3>对象与边界</h3>
+          <p class="sub">Git 存「内容寻址的对象」，不是工作目录的副本。</p>
+          <dl class="receipts">
+            <div class="receipt"><dt>blob</dt><dd>每个文件的字节内容，SHA 寻址；本次写入 219 个</dd></div>
+            <div class="receipt"><dt>tree</dt><dd>路径 → blob SHA 的目录快照；对应 <span class="mono">main</span> 根</dd></div>
+            <div class="receipt"><dt>commit</dt><dd>tree + parent + 作者/时间 + 说明；一条版本快照</dd></div>
+            <div class="receipt"><dt>ref</dt><dd><span class="mono">refs/heads/main</span> 指向最新 commit；远端可见的「版本」</dd></div>
+            <div class="receipt"><dt>发布库</dt><dd><a href="https://github.com/lovedang/dsh-moge-novel-forge">github.com/lovedang/dsh-moge-novel-forge</a></dd></div>
+          </dl>
+          <div class="code-card">
+            <div class="code-head"><span>本机核对（公开仓库回读）</span><button type="button" class="copy" data-copy="git-cmd" aria-label="复制 Git 核对命令">复制</button></div>
+            <pre><code id="git-cmd">git ls-remote https://github.com/lovedang/dsh-moge-novel-forge.git
+gh repo view lovedang/dsh-moge-novel-forge --json url,isEmpty,licenseInfo,repositoryTopics
+gh api repos/lovedang/dsh-moge-novel-forge/contents/package.json --jq .sha</code></pre>
+          </div>
+          <div class="note"><strong>凭据边界：</strong>gh OAuth 令牌在 keyring 中；脚本只从 <span class="mono">gh auth token</span> 读入进程内存并放进 Authorization 头，不写入暂存树、README、npm 包或本页。旧的 Git Credential Manager 失效凭据也不出现在任何公开文件里。</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="npm" aria-labelledby="npmTitle">
+      <div class="section-head">
+        <div class="folio" aria-hidden="true">04</div>
+        <div>
+          <h2 id="npmTitle">npm 发行：把白名单装订成册</h2>
+          <p class="lede">npm 发布不是「把文件夹传上去」。它先按 <span class="mono">package.json.files</span> 决定哪些文件进入 tarball，再由 npm CLI 计算完整性、上传到官方 registry，最后用户按精确版本安装到自己的 DSH profile。当前状态：<strong>尚未发布，等待本机 npm 登录</strong>。</p>
+        </div>
+      </div>
+      <figure class="figure">
+        <img src="assets/npm-publish-flow.svg" width="1240" height="742" alt="npm 发行数据流：源工作区的 package.json 与 files 白名单经 npm pack 生成 dsh-moge-novel-forge-0.74.3.tgz（187 文件，约 2.93MB）；npm login 后 npm publish 到 registry.npmjs.org；registry 返回 metadata 与 dist.tarball；用户以 dsh plugin add 精确版本安装，DSH 按 engines.dsh 与 cordis.patch.yml 加载，书稿数据留在本地工作区。">
+        <figcaption>图 02 · npm 发行与安装数据流。琥珀色是尚未发生的一步：npm login → npm publish；在那之前没有 registry 对象，也不应声称可 npm 安装。</figcaption>
+      </figure>
+
+      <div class="note warn"><strong>当前状态：</strong>本机 <span class="mono">npm whoami</span> 返回未登录；<span class="mono">dsh-moge-novel-forge</span> 包名已确认可用，但尚未发布。<strong>社区收录不要求 npm</strong>；是否发布 npm 只影响市场是否显示下载量、以及用户是否能用短包名安装。</div>
+
+      <div class="steps-grid">
+        <div class="mini-step">
+          <div class="label"><span class="num">01</span>登录 npm（需要你操作）</div>
+          <p>在普通 PowerShell 中执行。当前 npm registry 配置为 npmmirror，所以必须显式指定 npmjs 官方源。</p>
+          <div class="code-card">
+            <div class="code-head"><span>登录</span><button type="button" class="copy" data-copy="npm-login" aria-label="复制 npm 登录命令">复制</button></div>
+            <pre><code id="npm-login">npm login --registry=https://registry.npmjs.org/
+npm whoami --registry=https://registry.npmjs.org/</code></pre>
+          </div>
+          <p style="margin-top:7px">浏览器完成授权；不要把密码、Token 或 OTP 发到对话里。</p>
+        </div>
+        <div class="mini-step">
+          <div class="label"><span class="num">02</span>发布准备好的 tarball</div>
+          <p>发布的是已通过 20 套回归的 <span class="mono">0.74.3</span> 暂存包；版本发布后不可覆盖。</p>
+          <div class="code-card">
+            <div class="code-head"><span>发布（需 npm 已登录）</span><button type="button" class="copy" data-copy="npm-publish" aria-label="复制 npm 发布命令">复制</button></div>
+            <pre><code id="npm-publish">cd T:\AAA_myproject\作家插件\release\dsh-moge-novel-forge
+npm publish --access public --registry=https://registry.npmjs.org/</code></pre>
+          </div>
+          <p style="margin-top:7px">若账号开启写操作 2FA，npm 会在本机提示 OTP；请在本机输入，不要发到聊天。</p>
+        </div>
+        <div class="mini-step">
+          <div class="label"><span class="num">03</span>核对 Registry 产物</div>
+          <p>看 <span class="mono">dist-tags.latest</span> 是否指向 0.74.3，并确认 <span class="mono">dist.tarball</span> 确实可下载；别只看发布命令的成功输出。</p>
+          <div class="code-card">
+            <div class="code-head"><span>回读</span><button type="button" class="copy" data-copy="npm-verify" aria-label="复制 npm 回读命令">复制</button></div>
+            <pre><code id="npm-verify">npm view dsh-moge-novel-forge@0.74.3 version dist.tarball --registry=https://registry.npmjs.org/
+npm view dsh-moge-novel-forge dist-tags --registry=https://registry.npmjs.org/</code></pre>
+          </div>
+        </div>
+        <div class="mini-step">
+          <div class="label"><span class="num">04</span>用户侧安装</div>
+          <p>按 DSH 实际 profile 替换 <span class="mono">&lt;profile&gt;</span>。新包发布 24 小时内，精确版本最稳；镜像同步可能再慢几分钟。</p>
+          <div class="code-card">
+            <div class="code-head"><span>安装</span><button type="button" class="copy" data-copy="npm-install" aria-label="复制 DSH 安装命令">复制</button></div>
+            <pre><code id="npm-install">dsh plugin --profile &lt;profile&gt; add dsh-moge-novel-forge@0.74.3
+dsh plugin --profile &lt;profile&gt; add github:lovedang/dsh-moge-novel-forge</code></pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="split">
+        <div class="card">
+          <h3>tarball 里有什么</h3>
+          <p class="sub">files 白名单决定「发行册」的页数，而不是仓库里有多少文件。</p>
+          <dl class="receipts">
+            <div class="receipt"><dt>运行所需</dt><dd><span class="mono">index.js · client/ · lib/ · assets/ · locale/ · icon.svg · cordis.patch.yml</span></dd></div>
+            <div class="receipt"><dt>许可与说明</dt><dd><span class="mono">LICENSE · README · NOTICE · GUIDE · DETAIL · LONG-RUN · TESTING</span></dd></div>
+            <div class="receipt"><dt>文档</dt><dd><span class="mono">docs/design · docs/contracts</span> 的选定内容</dd></div>
+            <div class="receipt"><dt>规模</dt><dd>187 个文件 · 2.93 MB packed / 4.52 MB unpacked（0.74.3 实测）</dd></div>
+          </dl>
+        </div>
+        <div class="card">
+          <h3>不进入 tarball</h3>
+          <p class="sub">这些留在 GitHub 或只属于本机，安装包不会带上它们。</p>
+          <dl class="receipts">
+            <div class="receipt"><dt>开发/审查</dt><dd><span class="mono">scripts/</span> 测试与生成脚本（留在 GitHub 供审查，不随包分发）</dd></div>
+            <div class="receipt"><dt>图片与内部文档</dt><dd><span class="mono">docs/screenshots/</span>（14.4 MB）· HANDOVER · ROADMAP · 本页发布型录</dd></div>
+            <div class="receipt"><dt>个人数据</dt><dd><span class="mono">novels/</span> 书稿 · <span class="mono">.tmp/</span> · <span class="mono">.backup/</span> · 本机路径</dd></div>
+            <div class="receipt"><dt>凭据</dt><dd>gh OAuth token · npm token · OTP · 旧 Git 失效凭据</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="community" aria-labelledby="communityTitle">
+      <div class="section-head">
+        <div class="folio" aria-hidden="true">05</div>
+        <div>
+          <h2 id="communityTitle">社区刊登：另一条 PR 轨</h2>
+          <p class="lede">DSH 社区插件市场 <span class="mono">dshmarket</span> 的条目来自 <span class="mono">awesome-dsh-plugin/awesome-dsh-plugin</span> 精选列表，不是把文件夹提交给市场仓库。我们已从同一源仓库 fork、加一条 YAML、开 PR；它和 npm 是两条可以独立完成的轨道。</p>
+        </div>
+      </div>
+      <div class="pr-board">
+        <div class="card pr-card">
+          <h3>awesome-dsh-plugin / PR #27598</h3>
+          <p class="meta">Add dsh-moge-novel-forge · <span class="pill info">OPEN · MERGEABLE</span></p>
+          <p style="margin:0;color:var(--ink-2);font-size:12.5px;line-height:1.8">分支 <span class="mono">lovedang:add-dsh-moge-novel-forge</span> 从 upstream main 的 <span class="mono">8a842438…</span> 切开，只新增一个文件：<span class="mono">data/plugins/lovedang__dsh-moge-novel-forge.yml</span>。未改任何别人的条目或生成后的 README。</p>
+          <div class="code-card">
+            <div class="code-head"><span>查看与核对</span><button type="button" class="copy" data-copy="pr-cmd" aria-label="复制 PR 查看命令">复制</button></div>
+            <pre><code id="pr-cmd">gh pr view 27598 --repo awesome-dsh-plugin/awesome-dsh-plugin
+gh pr checks 27598 --repo awesome-dsh-plugin/awesome-dsh-plugin</code></pre>
+          </div>
+          <div class="note quiet" style="margin-top:12px"><strong>下一步无需重复提交：</strong>仓库创建于 2026-12-28T12:43:39Z；约 24 小时后 Submission gate 自动复检。若维护者留 <span class="mono">held: author</span> 评论，按评论在同一分支修复并回复一次。</div>
+        </div>
+        <div class="card">
+          <h3>两道检查在把关什么</h3>
+          <p class="sub">一个普通 CI 检查，一个列表 sidecar 的准入 gate；别把两者混成一句「CI 通过」。</p>
+          <ul class="check-list">
+            <li><span class="mark ok">✓</span><div><b>check · 普通 CI <span class="pill ok">通过</span></b><span>3m32s · manifest、awesome-lint、README 生成与构建、条目路径等；run 52298866111。</span></div></li>
+            <li><span class="mark wait">…</span><div><b>Submission gate · 仓库年龄 <span class="pill wait">等待 1 天</span></b><span>check-run 161743067269 标题：1 entry/entries need changes。仓库年龄 0.0 天，要求至少 1 天。</span></div></li>
+            <li><span class="mark ok">✓</span><div><b>Gate 的唯一失败项</b><span>它明确写着 age bar is the only thing failing here；无需重提、push 或关闭重开 PR。</span></div></li>
+          </ul>
+          <blockquote class="gate-quote"><b>Submission gate 原话</b><br>repository is 0.0 days old (needs 1) — nothing to do: this check re-runs by itself and should clear in about 24h. No need to resubmit, push, or close and reopen; the age bar is the only thing failing here.</blockquote>
+          <p style="margin:10px 0 0;font-size:11.5px;color:var(--muted);line-height:1.7">合并后 dshmarket 会自动从精选列表同步（通常一天内）。不要向 dsh-market/dsh-market 提插件条目。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="tour" aria-labelledby="tourTitle">
+      <div class="section-head">
+        <div class="folio" aria-hidden="true">06</div>
+        <div>
+          <h2 id="tourTitle">界面导览：把操作放在手边</h2>
+          <p class="lede">这些是墨阁的作者工作台界面示意：新建一本书、写章时的实时正文、保存设置前的影响预览，以及本页的发布操作台。它们按实际组件的字段与文案绘制，帮助你在安装后知道去哪里看、怎么操作。</p>
+        </div>
+      </div>
+      <div class="tour-note" role="note">界面结构示意 · 依据实际组件、字段与文案绘制 · <strong>不是 DSH 宿主真机截图</strong>；带认证的真实面板像素走查仍未完成。</div>
+      <div class="tour-grid">
+        <article class="tour-card">
+          <div class="mock" aria-label="新建书籍表单示意">
+            <div class="mock-bar"><span class="dots"><i></i><i></i><i></i></span><span>墨 · 小说工坊 / 书架 / 新建</span><span class="spacer">CreateForm</span></div>
+            <div class="mock-body">
+              <h4>你想写什么？</h4>
+              <p class="tiny">一句话就够。例如：一个修表匠收到一块不该存在的手表。</p>
+              <div class="subhead">打算写多长</div>
+              <div class="chips"><span class="chip">短篇</span><span class="chip on">中篇</span><span class="chip">长篇</span><span class="chip">自定义</span></div>
+              <div class="subhead">篇幅与字数门（推荐或自定义）</div>
+              <div class="form-row">
+                <span class="field"><b>全书章数</b>60</span>
+                <span class="field"><b>每章字数</b>2500</span>
+                <span class="field"><b>目标总字数</b>150000</span>
+              </div>
+              <div class="chips" style="margin-top:8px"><span class="chip on">标准（推荐）</span><span class="chip">宽松</span><span class="chip">严格</span></div>
+              <div class="form-row">
+                <span class="field"><b>下限门</b>0.85</span>
+                <span class="field"><b>理想上限</b>1.15</span>
+                <span class="field"><b>硬上限</b>1.35</span>
+              </div>
+              <div class="warn-box"><span>章数 × 每章字数 = 18000 字，与目标总字数 30000 字不一致；三值会分别保存。</span><span class="mock-btn">对齐总字数</span></div>
+            </div>
+          </div>
+          <div class="tour-caption"><b>新建一本书：先选篇幅，再改三个数</b><p>推荐档位可以一键联动；手改会自动切自定义。章数×每章字数≠总字数时明确提示，不会悄悄改掉你填的数字；空值和越界在本地就被拦住。</p></div>
+        </article>
+
+        <article class="tour-card">
+          <div class="mock dark" aria-label="写章实时正文输出示意">
+            <div class="mock-bar"><span class="dots"><i></i><i></i><i></i></span><span>墨 · 小说工坊 / 第 3 章 / 运行中</span><span class="spacer">LiveOutput</span></div>
+            <div class="mock-body">
+              <p class="live-kicker">过程稿预览</p>
+              <div class="live-title">正在写第 3 章 · 初稿</div>
+              <p class="live-count">128 字 · 模型输出中</p>
+              <p class="prose">雨落在修表铺的玻璃上，老周把那块表推过柜台。<span class="dim">“表盖内侧，有一行不是刻上去的字。”</span></p>
+              <div class="live-foot"><span><b>过程稿 · 未审 · 不存档</b>；只在本次生成完成后才成为章节版本</span><span>已跟随最新</span></div>
+            </div>
+          </div>
+          <div class="tour-caption"><b>写章实时正文：看见模型正在写什么</b><p>章页、运行抽屉和运行页都显示实时正文、字数、重试标识与跟随开关。预览只存在运行内存，不进入事件日志、版本、上下文或导出；完成时才落成章节版本。</p></div>
+        </article>
+
+        <article class="tour-card">
+          <div class="mock preview" aria-label="设置页保存前影响预览示意">
+            <div class="mock-bar"><span class="dots"><i></i><i></i><i></i></span><span>墨 · 小说工坊 / 设置 / 写作规则</span><span class="spacer">SettingsView</span></div>
+            <div class="mock-body">
+              <div class="summary-chips"><span>创作方式：审核式</span><span>写手温度：0.85</span><span>字数硬门：85%</span><span>字数上限：115% / 135%</span></div>
+              <h4>保存后会影响什么</h4>
+              <div class="impact"><b>篇幅与字数：全书章数 10 → 20</b><p>已定稿 2 章保留不回写；已有章纲、尚未写正文的 3 章可能需要按新目标重排或复核。保存后下一章 / 重排时生效。</p></div>
+              <div class="impact"><b>字数门：下限 85% / 理想 115% / 硬上限 135% → 下限 90% / 理想 110% / 硬上限 120%</b><p>只作用于未定稿章节的扫描、写后压缩/返修与下一次定稿；已定稿 2 章不回写。审校是否过期不因阈值变化重算，但不符合新下限/硬上限的草稿会在定稿时被拦下。</p></div>
+              <p class="preview-foot">这是按本地改动算的预览，点「保存」后才写盘；不改变已定稿正文。</p>
+            </div>
+          </div>
+          <div class="tour-caption"><b>设置页：改之前先看影响范围</b><p>阈值预设按「下限 / 理想上限 / 硬上限」回填，仍可逐项手改。页面用纯本地只读预览显示旧→新、已定稿不回写、未写有纲章可能复核；保存仍然只走原 /book 流程。</p></div>
+        </article>
+
+        <article class="tour-card">
+          <div class="mock console" aria-label="发布操作台示意">
+            <div class="mock-bar"><span class="dots"><i></i><i></i><i></i></span><span>墨阁 / 发布型录 / 操作台</span><span class="spacer">本页</span></div>
+            <div class="mock-body">
+              <h4>发布操作台</h4>
+              <p class="tiny">状态是日期快照：2026-12-28。按钮只复制命令，不会替你发布。</p>
+              <div class="status-row"><div class="left"><b>Git 源版 · 已公开</b><span>lovedang/dsh-moge-novel-forge · MIT</span></div><span class="pill ok" style="font-size:9px">完成</span></div>
+              <div class="status-row"><div class="left"><b>社区 PR · 已开</b><span>#27598 · check 通过 · gate 等 1 天</span></div><span class="pill wait" style="font-size:9px">等待</span></div>
+              <div class="status-row"><div class="left"><b>npm 发行 · 未发布</b><span>等待本机 npm login · registry npmjs</span></div><span class="pill info" style="font-size:9px">下一步</span></div>
+              <div class="term">$ npm login --registry=https://registry.npmjs.org/
+$ npm whoami --registry=https://registry.npmjs.org/
+# 登录完成后，发布 0.74.3</div>
+            </div>
+          </div>
+          <div class="tour-caption"><b>本页就是发布操作台</b><p>左侧书脊目录停在当前章节；命令块的「复制」会写入剪贴板并显示状态提示。切换右上角「夜色」可看夜间配色；所有交互都有键盘焦点。</p></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="boundary" aria-labelledby="boundaryTitle">
+      <div class="section-head">
+        <div class="folio" aria-hidden="true">07</div>
+        <div>
+          <h2 id="boundaryTitle">边界、凭据与下一步</h2>
+          <p class="lede">把「做完了」和「还没做完」分开写，发布才可复现。下面三块分别是数据边界、当前阻塞与操作约定。</p>
+        </div>
+      </div>
+      <div class="boundary-grid">
+        <div class="boundary">
+          <h3>公开的与留在本机的</h3>
+          <ul>
+            <li>公开：运行源码、选定文档、MIT LICENSE、NOTICE 与技能署名。</li>
+            <li>不进 npm 包：scripts / 截图 / HANDOVER / ROADMAP / novels / .tmp / .backup。</li>
+            <li>你在 DSH 里写的书稿、设定、审校与运行记录默认只在本地工作区 <span class="mono">novels/</span>。</li>
+          </ul>
+          <span class="stamp-line">被排除的不是删掉，是不随发行分发</span>
+        </div>
+        <div class="boundary">
+          <h3>凭据不走进产物</h3>
+          <ul>
+            <li>gh OAuth 令牌只从 keyring 读入内存发 REST 请求；不写入仓库、tarball、指南页面。</li>
+            <li>npm token / OTP 只在你的 npm CLI 与终端中出现；不要把任何 Token 或验证码发到对话。</li>
+            <li>旧 Git GCM 凭据返回 401，不再使用；建议在 Windows 凭据管理器清理旧条目并重新登录。</li>
+          </ul>
+          <span class="stamp-line">凭据边界 = 产物可公开的前提</span>
+        </div>
+        <div class="boundary">
+          <h3>现在只差哪一步</h3>
+          <ul>
+            <li><strong>Git</strong>：已公开，219 文件，MIT，topics 完整。</li>
+            <li><strong>社区</strong>：PR #27598 普通 check 通过；Submission gate 只等仓库满 1 天自动复检，不要重提。</li>
+            <li><strong>npm</strong>：你在本机登录 npm 后告诉我；我核对包名与 tarball，再发布 0.74.3 并回读 dist.tarball。</li>
+          </ul>
+          <span class="stamp-line">npm 是可选轨，不阻塞社区收录</span>
+        </div>
+      </div>
+      <div class="note warn" style="margin-top:18px"><strong>验证说明：</strong>离线测试覆盖 20 套 1544/1544 与 DSH 0.4.0-rc.1 compat 6/6；真实付费模型长篇质量、真实带认证面板的截图与像素走查仍未完成。本页的「界面导览」是结构示意，不冒充运行截图。</div>
+    </section>
+
+    <footer class="footer">
+      <div>
+        <strong style="color:var(--ink)">墨阁 · 架构与发布型录</strong><br>
+        2026-12-28 · dsh-moge-novel-forge 0.74.3 · 离线可打开的静态页面（无外部字体、无追踪、无网络请求）。
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/lovedang/dsh-moge-novel-forge">GitHub 源仓库</a>
+        <a href="https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/pull/27598">社区 PR #27598</a>
+        <a href="README.md">架构说明 Markdown</a>
+        <a href="../../README.md">项目 README</a>
+        <a href="../TESTING.md">测试记录</a>
+        <a href="https://github.com/lovedang/dsh-moge-novel-forge/issues">问题反馈</a>
+      </div>
+    </footer>
+  </main>
+</div>
+<div id="copyStatus" class="copy-status" role="status" aria-live="polite"></div>
+<script>
+(() => {
+  const root = document.documentElement;
+  const themeBtn = document.getElementById('themeBtn');
+  const themeLabel = document.getElementById('themeLabel');
+  let theme = 'paper';
+  try { theme = localStorage.getItem('moge-publish-theme') === 'night' ? 'night' : 'paper'; } catch {}
+  const applyTheme = value => {
+    root.dataset.theme = value;
+    if (themeLabel) themeLabel.textContent = value === 'night' ? '纸本' : '夜色';
+    if (themeBtn) themeBtn.setAttribute('aria-label', value === 'night' ? '切换到纸本主题' : '切换到夜色主题');
+  };
+  applyTheme(theme);
+  if (themeBtn) themeBtn.addEventListener('click', () => {
+    theme = root.dataset.theme === 'night' ? 'paper' : 'night';
+    applyTheme(theme);
+    try { localStorage.setItem('moge-publish-theme', theme); } catch {}
+  });
+
+  const status = document.getElementById('copyStatus');
+  let resetTimer = 0;
+  const showStatus = message => {
+    if (!status) return;
+    status.textContent = message;
+    status.classList.add('show');
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => status.classList.remove('show'), 1800);
+  };
+  const fallbackCopy = text => {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch {}
+    area.remove();
+    return ok;
+  };
+  document.querySelectorAll('[data-copy]').forEach(button => {
+    button.addEventListener('click', async () => {
+      const target = document.getElementById(button.getAttribute('data-copy'));
+      if (!target) return;
+      const text = target.textContent.trim();
+      let ok = false;
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          ok = true;
+        }
+      } catch {}
+      if (!ok) ok = fallbackCopy(text);
+      const old = button.textContent;
+      button.textContent = ok ? '已复制' : '复制失败';
+      showStatus(ok ? '命令已复制到剪贴板' : '复制失败，请手动选择命令文本');
+      setTimeout(() => { button.textContent = old; }, 1600);
+    });
+  });
+
+  if ('IntersectionObserver' in window) {
+    const links = [...document.querySelectorAll('.spine-nav a[data-nav]')];
+    const byId = new Map(links.map(link => [link.getAttribute('data-nav'), link]));
+    const sections = [...document.querySelectorAll('main section[id], header[id]')];
+    const setActive = id => links.forEach(link => {
+      if (link.getAttribute('data-nav') === id) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    });
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (visible && byId.has(visible.target.id)) setActive(visible.target.id);
+    }, { rootMargin: '-18% 0px -62% 0px', threshold: [0, .2, .5] });
+    sections.forEach(section => observer.observe(section));
+    setActive('overview');
+  }
+})();
+</script>
+</body>
+</html>
