@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 742" role="img" aria-labelledby="title desc" style="max-width:100%;height:auto;display:block">
+<title id="title">Git 发布数据流架构图</title>
+<desc id="desc">本地源工作区经 prepare-release 生成暂存树并提交，正常 git push 因旧 GCM 凭据 401 改用 gh keyring 与 GitHub REST（Contents API 引导、Git Data API 写入 219 个 blob 与 tree/commit/ref、Contents API 修 LICENSE 与 README），公开仓库再用于 awesome-dsh-plugin PR。</desc>
+<defs><marker id="ah-normal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#786F62"/></marker><marker id="ah-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B3462F"/></marker><marker id="ah-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#A56B1E"/></marker><marker id="ah-light" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#F4ECDD"/></marker></defs>
+<rect x="0" y="0" width="1240" height="742" rx="24" fill="#F6F0E4"/>
+<g font-family="'Microsoft YaHei UI','Microsoft YaHei','Segoe UI',sans-serif">
+<text x="30" y="36" font-family="'Noto Serif SC','Songti SC','STSong','SimSun',serif" font-size="19" font-weight="700" fill="#132A34">Git 源版：从本地暂存树到公开仓库与社区 PR</text>
+<text x="1210" y="36" text-anchor="end" font-size="12" fill="#435B61">dsh-moge-novel-forge · 0.74.3 · 2026-12-28</text>
+<g>
+<rect x="24" y="58" width="256" height="108" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="24" y="76" width="4" height="72" rx="2" fill="#1E5E68"/>
+<text x="44" y="87" font-size="17" font-weight="700" fill="#132A34">源工作区</text>
+<text x="44" y="110" font-size="12.5" fill="#435B61">20 套离线回归 · 1544/1544</text>
+<text x="44" y="128" font-size="12.5" fill="#435B61">DSH 0.4.0-rc.1 · compat 6/6</text>
+<text x="44" y="146" font-size="12.5" fill="#435B61">0.74.3 · MIT · 源码 219 文件</text>
+</g>
+<path d="M 280 112 L 316 112" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<g>
+<rect x="320" y="58" width="300" height="108" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="320" y="76" width="4" height="72" rx="2" fill="#BA8B40"/>
+<text x="340" y="87" font-size="17" font-weight="700" fill="#132A34">prepare-release.mjs</text>
+<text x="340" y="110" font-size="12.5" fill="#435B61">改名 dsh-moge-novel-forge</text>
+<text x="340" y="128" font-size="12.5" fill="#435B61">清本机路径 · 写 repo/homepage/engines</text>
+<text x="340" y="146" font-size="12.5" fill="#435B61">白名单复制 + .gitignore（无 novels/.tmp）</text>
+</g>
+<path d="M 620 112 L 652 112" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<g>
+<rect x="656" y="58" width="222" height="108" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="656" y="76" width="4" height="72" rx="2" fill="#2E746A"/>
+<text x="676" y="87" font-size="17" font-weight="700" fill="#132A34">release/ 暂存树</text>
+<text x="676" y="110" font-size="12.5" fill="#435B61">git commit 1a7bcbd → acdc022</text>
+<text x="676" y="128" font-size="12.5" fill="#435B61">219 files · 59904 insertions</text>
+<text x="676" y="146" font-size="12.5" fill="#435B61">作者 lovedang · noreply 邮箱</text>
+</g>
+<path d="M 878 112 L 910 112" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<g>
+<rect x="914" y="58" width="302" height="108" rx="14" fill="#F5E3DA" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="914" y="76" width="4" height="72" rx="2" fill="#B3462F"/>
+<text x="934" y="87" font-size="17" font-weight="700" fill="#132A34">git push 正常入口</text>
+<text x="934" y="110" font-size="12.5" fill="#435B61">HTTPS → github.com/lovedang/…</text>
+<text x="934" y="128" font-size="12.5" fill="#435B61">实况：旧 GCM 凭据 → HTTP 401</text>
+<text x="934" y="146" font-size="12.5" fill="#435B61">未写入提交 → 改走下方实况路径</text>
+</g>
+<path d="M 1064 166 C 1064 194, 1064 194, 1064 216" fill="none" stroke="#B3462F" stroke-width="2.2" marker-end="url(#ah-red)"/>
+<rect x="24" y="216" width="1192" height="176" rx="18" fill="#122A35"/>
+<text x="48" y="248" font-family="'Noto Serif SC','Songti SC','STSong','SimSun',serif" font-size="18" font-weight="700" fill="#F4ECDD">实况写入：GitHub REST 路径</text>
+<text x="386" y="248" font-size="12" fill="#B9C9C8">gh keyring 里的 OAuth 令牌只在内存中发请求；不落仓库、暂存包或文档</text>
+<g>
+<rect x="48" y="266" width="262" height="100" rx="14" fill="#1D3B46" stroke="#3A5A63" stroke-width="1.4"/>
+<rect x="48" y="284" width="4" height="64" rx="2" fill="#BA8B40"/>
+<text x="68" y="295" font-size="15.5" font-weight="700" fill="#F4ECDD">① Contents API</text>
+<text x="68" y="318" font-size="11.8" fill="#B9C9C8">PUT README.md → bootstrap</text>
+<text x="68" y="336" font-size="11.8" fill="#B9C9C8">建立 main 第一个 commit</text>
+<text x="68" y="354" font-size="11.8" fill="#B9C9C8">空仓库 blob 端点 409 的前置</text>
+</g>
+<path d="M 310 316 L 336 316" fill="none" stroke="#F4ECDD" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-light)"/>
+<g>
+<rect x="340" y="266" width="300" height="100" rx="14" fill="#1D3B46" stroke="#3A5A63" stroke-width="1.4"/>
+<rect x="340" y="284" width="4" height="64" rx="2" fill="#2E746A"/>
+<text x="360" y="295" font-size="15.5" font-weight="700" fill="#F4ECDD">② Git Data API</text>
+<text x="360" y="318" font-size="11.8" fill="#B9C9C8">POST 219 blobs（6 并发）</text>
+<text x="360" y="336" font-size="11.8" fill="#B9C9C8">→ tree → commit（带 parent）</text>
+<text x="360" y="354" font-size="11.8" fill="#B9C9C8">→ PATCH refs/heads/main</text>
+</g>
+<path d="M 640 316 L 666 316" fill="none" stroke="#F4ECDD" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-light)"/>
+<g>
+<rect x="670" y="266" width="254" height="100" rx="14" fill="#1D3B46" stroke="#3A5A63" stroke-width="1.4"/>
+<rect x="670" y="284" width="4" height="64" rx="2" fill="#1E5E68"/>
+<text x="690" y="295" font-size="15.5" font-weight="700" fill="#F4ECDD">③ Contents API 更新</text>
+<text x="690" y="318" font-size="11.8" fill="#B9C9C8">纯 MIT LICENSE → 识别为 mit</text>
+<text x="690" y="336" font-size="11.8" fill="#B9C9C8">README 安装说明同步</text>
+<text x="690" y="354" font-size="11.8" fill="#B9C9C8">避免仅 MIT 附录被判 Other</text>
+</g>
+<path d="M 924 316 L 950 316" fill="none" stroke="#F4ECDD" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-light)"/>
+<g>
+<rect x="954" y="266" width="238" height="100" rx="14" fill="#1D3B46" stroke="#3A5A63" stroke-width="1.4"/>
+<rect x="954" y="284" width="4" height="64" rx="2" fill="#BA8B40"/>
+<text x="974" y="295" font-size="15.5" font-weight="700" fill="#F4ECDD">④ 远端验证</text>
+<text x="974" y="318" font-size="11.8" fill="#B9C9C8">raw package.json 回读</text>
+<text x="974" y="336" font-size="11.8" fill="#B9C9C8">isEmpty=false · 219 files</text>
+<text x="974" y="354" font-size="11.8" fill="#B9C9C8">topics + repository 字段</text>
+</g>
+<rect x="24" y="416" width="1192" height="70" rx="14" fill="#E6EEEA" stroke="#C9BFAC" stroke-width="1.4"/>
+<g><rect x="44" y="428" width="76" height="24" rx="12" fill="#2D6E58" stroke="none"/><text x="82" y="444.5" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">已公开</text></g>
+<text x="136" y="445" font-family="'Noto Serif SC','Songti SC','STSong','SimSun',serif" font-size="18" font-weight="700" fill="#132A34">github.com/lovedang/dsh-moge-novel-forge</text>
+<text x="136" y="466" font-size="12" fill="#435B61">main · created 2026-12-28T12:43:39Z · topics: dsh-plugin / deepseek-harness / dsh / novel-writing / chinese-fiction</text>
+<text x="30" y="528" font-family="'Noto Serif SC','Songti SC','STSong','SimSun',serif" font-size="18" font-weight="700" fill="#132A34">社区刊登：从源仓库到 awesome-dsh-plugin / dshmarket</text>
+<g>
+<rect x="24" y="548" width="190" height="116" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="24" y="566" width="4" height="80" rx="2" fill="#435B61"/>
+<text x="44" y="577" font-size="17" font-weight="700" fill="#132A34">upstream main</text>
+<text x="44" y="600" font-size="12.5" fill="#435B61">awesome-dsh-plugin</text>
+<text x="44" y="618" font-size="12.5" fill="#435B61">8a842438…</text>
+<text x="44" y="636" font-size="12.5" fill="#435B61">不改生成 README</text>
+</g>
+<path d="M 214 606 L 238 606" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<g>
+<rect x="242" y="548" width="226" height="116" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="242" y="566" width="4" height="80" rx="2" fill="#BA8B40"/>
+<text x="262" y="577" font-size="17" font-weight="700" fill="#132A34">fork + 分支</text>
+<text x="262" y="600" font-size="12.5" fill="#435B61">lovedang/awesome-dsh-plugin</text>
+<text x="262" y="618" font-size="12.5" fill="#435B61">add-dsh-moge-novel-forge</text>
+<text x="262" y="636" font-size="12.5" fill="#435B61">从 upstream main 建 ref</text>
+</g>
+<path d="M 468 606 L 492 606" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<g>
+<rect x="496" y="548" width="350" height="116" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="496" y="566" width="4" height="80" rx="2" fill="#2E746A"/>
+<text x="516" y="577" font-size="16" font-weight="700" fill="#132A34">投稿条目 YAML</text>
+<text x="516" y="600" font-size="10.9" fill="#435B61">data/plugins/</text>
+<text x="516" y="618" font-size="10.9" fill="#435B61">lovedang__dsh-moge-novel-forge.yml</text>
+<text x="516" y="636" font-size="10.9" fill="#435B61">url/name → lovedang/dsh-moge-novel-forge</text>
+<text x="516" y="654" font-size="10.9" fill="#435B61">workflow · commit 5464d1b5</text>
+</g>
+<path d="M 846 606 L 870 606" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<g>
+<rect x="874" y="548" width="342" height="116" rx="14" fill="#F6E9D2" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="874" y="566" width="4" height="80" rx="2" fill="#A56B1E"/>
+<text x="894" y="577" font-size="17" font-weight="700" fill="#132A34">PR #27598</text>
+<text x="894" y="600" font-size="11.3" fill="#435B61">check ✓ 3m32s（manifest / lint / build）</text>
+<text x="894" y="618" font-size="11.3" fill="#435B61">Submission gate：仓库 0.0/1 天（唯一失败）</text>
+<text x="894" y="636" font-size="11.3" fill="#435B61">约 24h 自动复检 → 维护者审阅合并</text>
+</g>
+<text x="30" y="710" font-size="12" fill="#435B61">合并后：dshmarket 自动从 awesome-dsh-plugin 同步（通常 1 天内）；不要向 dsh-market/dsh-market 提插件条目。npm 发布与此流程独立（可选）。</text>
+</g>
+</svg>
