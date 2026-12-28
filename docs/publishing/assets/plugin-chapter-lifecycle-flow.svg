@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 983" role="img" aria-labelledby="title desc" style="max-width:100%;height:auto;display:block">
+<title id="title">章节生命周期真实数据流架构图</title>
+<desc id="desc">从 writeChapter 读取 book.toml/outline/bible/facts/canon/rolling/minds/performance 与上下文装配、提示词和 llm 生成，到版本集、scanProse 确定性门、自动修复；审校 reviewChapter 报告绑定 text_hash/outline_hash/reviewer_version/reviewer_model/world_epoch 到 review-freshness 与 signals；revise/rewrite 写新版本；finalizeGuard 决定是否写 main.md、meta.toml、forced.jsonl、appearances/matrix/batch；afterFinalize 回写 facts/canon/character-minds/rolling/story-so-far/rolling-volume 并触发下一章上下文闭环。</desc>
+<defs><marker id="ah-normal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#786F62"/></marker><marker id="ah-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B3462F"/></marker><marker id="ah-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#A56B1E"/></marker><marker id="ah-light" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#F4ECDD"/></marker></defs>
+<rect x="0" y="0" width="1440" height="983" rx="24" fill="#F6F0E4"/>
+<g font-family="'Microsoft YaHei UI','Microsoft YaHei','Segoe UI',sans-serif">
+<text x="24" y="36" font-family="'Noto Serif SC','Songti SC','STSong','SimSun',serif" font-size="22" font-weight="700" fill="#132A34">写章 → 审校 → 定稿 → 回写：状态流与真实数据产物</text>
+<text x="1416" y="36" text-anchor="end" font-size="12" fill="#435B61">Forge 实际方法 / 文件 · 0.74.3</text>
+<text x="48" y="68" font-size="12" font-weight="700" fill="#2E746A">① 取数 → 装配 → 提示词 → 生成</text>
+<g>
+<rect x="48" y="82" width="312" height="124" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="48" y="100" width="4" height="88" rx="2" fill="#BA8B40"/>
+<text x="68" y="111" font-size="15.5" font-weight="700" fill="#132A34">取数 · book.js / collectBook</text>
+<text x="68" y="134" font-size="11.1" fill="#435B61">book.toml · outline/.chNNN/outline.md</text>
+<text x="68" y="152" font-size="11.1" fill="#435B61">bible/ + ledger/facts.jsonl · canon.json</text>
+<text x="68" y="170" font-size="11.1" fill="#435B61">rolling.md · story-so-far.md · signals</text>
+<text x="68" y="188" font-size="11.1" fill="#435B61">character-minds/ · performance/ · references</text>
+</g>
+<g>
+<rect x="376" y="82" width="312" height="124" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="376" y="100" width="4" height="88" rx="2" fill="#1E5E68"/>
+<text x="396" y="111" font-size="15.5" font-weight="700" fill="#132A34">装配 · context*.js</text>
+<text x="396" y="134" font-size="11.1" fill="#435B61">resolveRoleCast → buildContextPack</text>
+<text x="396" y="152" font-size="11.1" fill="#435B61">assembleContext + manifestFromPack</text>
+<text x="396" y="170" font-size="11.1" fill="#435B61">选块 / 预算 / pinned / truncated</text>
+<text x="396" y="188" font-size="11.1" fill="#435B61">落 ledger/context/&lt;id&gt;.json + latest</text>
+</g>
+<g>
+<rect x="704" y="82" width="312" height="124" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="704" y="100" width="4" height="88" rx="2" fill="#BA8B40"/>
+<text x="724" y="111" font-size="15.5" font-weight="700" fill="#132A34">提示词 · prompts*.js</text>
+<text x="724" y="134" font-size="11.1" fill="#435B61">writerSystem / writerUser</text>
+<text x="724" y="152" font-size="11.1" fill="#435B61">review* · revise* · expand / compress</text>
+<text x="724" y="170" font-size="11.1" fill="#435B61">summary* · planner* · bible* / outline*</text>
+<text x="724" y="188" font-size="11.1" fill="#435B61">rules = resolveLengthPolicy(book.meta)</text>
+</g>
+<g>
+<rect x="1032" y="82" width="312" height="124" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="1032" y="100" width="4" height="88" rx="2" fill="#1E5E68"/>
+<text x="1052" y="111" font-size="15.5" font-weight="700" fill="#132A34">模型 · lib/llm.js</text>
+<text x="1052" y="134" font-size="11.1" fill="#435B61">ctx.llm.stream / completeJson</text>
+<text x="1052" y="152" font-size="11.1" fill="#435B61">llm-start / progress / end（attemptId）</text>
+<text x="1052" y="170" font-size="11.1" fill="#435B61">llm-live：节流 · 瞬态 · 不落盘</text>
+<text x="1052" y="188" font-size="11.1" fill="#435B61">usage hook → ledger/usage.jsonl</text>
+</g>
+<path d="M 360 146 L 376 146" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<path d="M 688 146 L 704 146" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<path d="M 1016 146 L 1032 146" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<text x="48" y="234" font-size="12" font-weight="700" fill="#2E746A">② 草稿版本集与确定性门</text>
+<g>
+<rect x="48" y="248" width="416" height="126" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="48" y="266" width="4" height="90" rx="2" fill="#BA8B40"/>
+<text x="68" y="277" font-size="15.5" font-weight="700" fill="#132A34">草稿 · 版本集 chapters/.chNNN/</text>
+<text x="68" y="300" font-size="11.2" fill="#435B61">llm 全文 → normalizeChapterText（标题规范化）</text>
+<text x="68" y="318" font-size="11.2" fill="#435B61">vN-writer.md + meta.toml 记 word_target</text>
+<text x="68" y="336" font-size="11.2" fill="#435B61">saveDraft → vN-author.md · revise → vN-fix.md</text>
+<text x="68" y="354" font-size="11.2" fill="#435B61">版本只增不覆盖；pickVersion 选择候选</text>
+</g>
+<g>
+<rect x="488" y="248" width="416" height="126" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="488" y="266" width="4" height="90" rx="2" fill="#1E5E68"/>
+<text x="508" y="277" font-size="15.5" font-weight="700" fill="#132A34">确定性扫描 · prose.js + length-policy.js</text>
+<text x="508" y="300" font-size="11.2" fill="#435B61">scanProse(body, rules) → issues[{code,severity}]</text>
+<text x="508" y="318" font-size="11.2" fill="#435B61">TOO_SHORT_TARGET = block（min 门开启时）</text>
+<text x="508" y="336" font-size="11.2" fill="#435B61">TOO_LONG：aim–hard 间 warn；&gt;hard block</text>
+<text x="508" y="354" font-size="11.2" fill="#435B61">阈值按本书 resolveLengthPolicy(meta) 计算</text>
+</g>
+<g>
+<rect x="928" y="248" width="416" height="126" rx="14" fill="#F5E3DA" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="928" y="266" width="4" height="90" rx="2" fill="#B3462F"/>
+<text x="948" y="277" font-size="15.5" font-weight="700" fill="#132A34">自动修复 / 采用判定 · writeChapter</text>
+<text x="948" y="300" font-size="11.2" fill="#435B61">repair（其他硬伤+压缩）/ compress（超长最多两遍）</text>
+<text x="948" y="318" font-size="11.2" fill="#435B61">expand：短稿补足；必须变长、无新 block、≤trigger</text>
+<text x="948" y="336" font-size="11.2" fill="#435B61">采用条件：非空、无新阻塞、确实更短/更长</text>
+<text x="948" y="354" font-size="11.2" fill="#435B61">拒绝原因记历史；仍超 hard → 审校/返修/定稿硬门再拦</text>
+</g>
+<path d="M 464 311 L 488 311" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<path d="M 904 311 L 928 311" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<path d="M 1136 374 L 1136 388 L 256 388 L 256 376" fill="none" stroke="#2E746A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#ah-normal)"/>
+<text x="48" y="416" font-size="12" font-weight="700" fill="#2E746A">③ 审校、返修与报告指纹</text>
+<g>
+<rect x="48" y="430" width="416" height="124" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="48" y="448" width="4" height="88" rx="2" fill="#BA8B40"/>
+<text x="68" y="459" font-size="15.5" font-weight="700" fill="#132A34">审校 · reviewChapter</text>
+<text x="68" y="482" font-size="11.1" fill="#435B61">输入：候选正文 + 同书 pack + scan + seamHints</text>
+<text x="68" y="500" font-size="11.1" fill="#435B61">narrativeFindings（身份/真品/证据链）先确定性审计</text>
+<text x="68" y="518" font-size="11.1" fill="#435B61">llm.completeJson(label=review-chNNN) → normalizeReview</text>
+<text x="68" y="536" font-size="11.1" fill="#435B61">写 ledger/review-chNNN-&lt;ts&gt;.md + review-chNNN.latest.json</text>
+</g>
+<g>
+<rect x="488" y="430" width="416" height="124" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="488" y="448" width="4" height="88" rx="2" fill="#2E746A"/>
+<text x="508" y="459" font-size="15.5" font-weight="700" fill="#132A34">返修 / 重写 · reviseChapter / rewriteChapter</text>
+<text x="508" y="482" font-size="11.1" fill="#435B61">revise：最新 review issues + 当前正文 + 上下文</text>
+<text x="508" y="500" font-size="11.1" fill="#435B61">llm.complete(label=revise-chNNN) → vN-fix.md</text>
+<text x="508" y="518" font-size="11.1" fill="#435B61">护栏：不缩水不暴涨 / 轮次上限 / autoFinalize</text>
+<text x="508" y="536" font-size="11.1" fill="#435B61">rewrite：按 chapter outline 重走 writeChapter 出新版</text>
+</g>
+<g>
+<rect x="928" y="430" width="416" height="124" rx="14" fill="#F5E3DA" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="928" y="448" width="4" height="88" rx="2" fill="#B3462F"/>
+<text x="948" y="459" font-size="15.5" font-weight="700" fill="#132A34">报告指纹 · review-freshness.js / signals.js</text>
+<text x="948" y="482" font-size="11.1" fill="#435B61">绑定 text_hash · outline_hash · reviewer_version</text>
+<text x="948" y="500" font-size="11.1" fill="#435B61">reviewer_model / reviewer_target · world_epoch</text>
+<text x="948" y="518" font-size="11.1" fill="#435B61">saveChapterSignals → ledger/signals/chNNN.json</text>
+<text x="948" y="536" font-size="11.1" fill="#435B61">任一上游变化 → reviewFreshness 判 stale → 旧通过失效</text>
+</g>
+<path d="M 464 492 L 488 492" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<path d="M 1250 206 L 1250 220 L 300 220 L 300 248" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#ah-normal)"/>
+<path d="M 696 374 L 696 398 L 300 398 L 300 430" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#ah-normal)"/>
+<path d="M 320 430 L 320 423 L 1136 423 L 1136 428" fill="none" stroke="#B3462F" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 6" marker-end="url(#ah-red)"/>
+<text x="48" y="578" font-size="12" font-weight="700" fill="#2E746A">④ 定稿门与落盘</text>
+<g>
+<rect x="48" y="592" width="624" height="150" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="48" y="610" width="4" height="114" rx="2" fill="#BA8B40"/>
+<text x="68" y="621" font-size="15.2" font-weight="700" fill="#132A34">finalizeGuard · gates.js / prose.js / review-freshness.js</text>
+<text x="68" y="644" font-size="10.8" fill="#435B61">requireReview → readLatestReview + reviewFreshness（stale 需重审）</text>
+<text x="68" y="662" font-size="10.8" fill="#435B61">finalizeGuard({ text, review, outline, rules, requireReview, hash,</text>
+<text x="68" y="680" font-size="10.8" fill="#435B61">  outlineHash, reviewerVersion, reviewerModel, worldEpoch, seam, extraReasons })</text>
+<text x="68" y="698" font-size="10.8" fill="#435B61">scanProse block（字数/行文硬门）+ 审校结论 + 章纲/接缝/叙事不变量 → reasons</text>
+<text x="68" y="716" font-size="10.8" fill="#435B61">不通过：返回 needsReview / reasons，不写 main.md；force 才越过并留痕 forced.jsonl</text>
+</g>
+<g>
+<rect x="708" y="592" width="636" height="150" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="708" y="610" width="4" height="114" rx="2" fill="#2E746A"/>
+<text x="728" y="621" font-size="15.2" font-weight="700" fill="#132A34">定稿落盘 · chapters/.chNNN/ + ledger/</text>
+<text x="728" y="644" font-size="10.8" fill="#435B61">chapters/.chNNN/main.md（采用版本正文）</text>
+<text x="728" y="662" font-size="10.8" fill="#435B61">meta.toml：status=final · word_count · word_target · current{version,hash} · versions[]</text>
+<text x="728" y="680" font-size="10.8" fill="#435B61">force &amp;&amp; reasons → ledger/forced.jsonl · clearStall(n)</text>
+<text x="728" y="698" font-size="10.8" fill="#435B61">writeBackAppearances → refreshMatrix → refreshBatchStatus</text>
+<text x="728" y="716" font-size="10.8" fill="#435B61">ensureMaintenance(mainHash) 登记维护待办（先登记、后写盘）</text>
+<text x="728" y="734" font-size="10.8" fill="#435B61">finalizeAndRecord：finalizeChapter → afterFinalize；already=true 不重复</text>
+</g>
+<path d="M 672 667 L 708 667" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<path d="M 1136 554 L 1136 564 L 300 564 L 300 592" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#ah-normal)"/>
+<text x="48" y="768" font-size="12" font-weight="700" fill="#2E746A">⑤ 定稿后回写 · 失败可重试</text>
+<g>
+<rect x="48" y="782" width="416" height="144" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="48" y="800" width="4" height="108" rx="2" fill="#BA8B40"/>
+<text x="68" y="811" font-size="15.2" font-weight="700" fill="#132A34">回写 · afterFinalize → writeBackFacts</text>
+<text x="68" y="834" font-size="10.8" fill="#435B61">ensureMaintenance(mainHash) 登记 facts / rolling 待办</text>
+<text x="68" y="852" font-size="10.8" fill="#435B61">LLM(facts+JSON)：读正文 + facts + roster + 前章视界</text>
+<text x="68" y="870" font-size="10.8" fill="#435B61">写 ledger/facts.jsonl；重大变更 → pending 等作者确认</text>
+<text x="68" y="888" font-size="10.8" fill="#435B61">角色视界：applyMindObservations → character-minds/ + coverage</text>
+<text x="68" y="906" font-size="10.8" fill="#435B61">canon snapshot：ledger/canon.json（供下一章 buildCanonState）</text>
+</g>
+<g>
+<rect x="488" y="782" width="416" height="144" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="488" y="800" width="4" height="108" rx="2" fill="#1E5E68"/>
+<text x="508" y="811" font-size="15.2" font-weight="700" fill="#132A34">摘要与状态 · 下一批/终章触发</text>
+<text x="508" y="834" font-size="10.8" fill="#435B61">writeRolling → outline/rolling.md（batchDone / isLast）</text>
+<text x="508" y="852" font-size="10.8" fill="#435B61">appendStorySoFar → outline/story-so-far.md（只追加）</text>
+<text x="508" y="870" font-size="10.8" fill="#435B61">writeRollingVolume → outline/rolling-volume.md（长书窗口）</text>
+<text x="508" y="888" font-size="10.8" fill="#435B61">complete → maintenance.json status=done；isLast → book.toml stage=done</text>
+<text x="508" y="906" font-size="10.8" fill="#435B61">失败：maintenance.json 保持 pending，下次 resumeMaintenance 补做</text>
+</g>
+<g>
+<rect x="928" y="782" width="416" height="144" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="928" y="800" width="4" height="108" rx="2" fill="#2E746A"/>
+<text x="948" y="811" font-size="15.2" font-weight="700" fill="#132A34">闭环：下一章 n+1 的上下文</text>
+<text x="948" y="834" font-size="10.8" fill="#435B61">writeChapter(n+1) 重新 collectBook → buildContextPack：</text>
+<text x="948" y="852" font-size="10.8" fill="#435B61">story-so-far / rolling / rolling-volume / handoff 更近</text>
+<text x="948" y="870" font-size="10.8" fill="#435B61">facts / canon / character-minds（截至 n）→ 下一章视角</text>
+<text x="948" y="888" font-size="10.8" fill="#435B61">signals（上一章审校提醒）→ 下一章写手提示</text>
+<text x="948" y="906" font-size="10.8" fill="#435B61">references / series 只读参考；不进入正史，除非显式确认</text>
+</g>
+<path d="M 464 854 L 488 854" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<path d="M 904 854 L 928 854" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<path d="M 1022 742 L 1022 754 L 300 754 L 300 782" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#ah-normal)"/>
+<path d="M 1344 854 L 1410 854 L 1410 52 L 40 52 L 40 144 L 48 144" fill="none" stroke="#2E746A" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 6" marker-end="url(#ah-normal)"/>
+<text x="1200" y="956" text-anchor="end" font-size="11" fill="#435B61">绿色虚线：n+1 章重新进入上下文闭环（上一章仅提供已落盘事实/摘要/提醒）</text>
+<text x="48" y="956" font-size="11" fill="#435B61">红色虚线：报告指纹绑定；任一上游变化 → stale。强制定稿留痕 forced.jsonl。不通过 → 返回 needsReview，不写 main.md。</text>
+</g>
+</svg>
