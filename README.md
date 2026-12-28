@@ -5,6 +5,20 @@ DeepSeek Harness（DSH）插件：把小说创作做成一个可见的工作区�
 > 发布名：`dsh-moge-novel-forge`（npm 上的 `dsh-novel-forge` 是另一位作者的插件，本包与之无关联）。  
 > 当前版本：`0.74.3` · 许可证：MIT · 宿主：DSH `^0.4.0-rc.1`。
 
+## 架构与数据流（先看这里）
+
+插件自身的功能模块、读写边界与章节状态流都有按源码绘制的架构图：
+
+- **Markdown 详版（含 Mermaid）**：[docs/publishing/README.md](https://github.com/lovedang/dsh-moge-novel-forge/blob/main/docs/publishing/README.md)
+- **可交互视觉版**：[docs/publishing/index.html](https://github.com/lovedang/dsh-moge-novel-forge/blob/main/docs/publishing/index.html)（仓库内下载后用浏览器打开即可）— 纸本 / 夜色主题、侧边目录、命令一键复制、界面导览；纯离线单页。
+- 源码生成脚本：[scripts/build-publish-guide.mjs](https://github.com/lovedang/dsh-moge-novel-forge/blob/main/scripts/build-publish-guide.mjs)
+
+![墨阁 · 小说工坊：功能模块与底层数据流](https://raw.githubusercontent.com/lovedang/dsh-moge-novel-forge/main/docs/publishing/assets/plugin-architecture-flow.svg)
+
+![写章 → 审校 → 定稿 → 回写：真实数据产物](https://raw.githubusercontent.com/lovedang/dsh-moge-novel-forge/main/docs/publishing/assets/plugin-chapter-lifecycle-flow.svg)
+
+发布链路另见 [Git 源版图](https://github.com/lovedang/dsh-moge-novel-forge/blob/main/docs/publishing/assets/git-publish-flow.svg) 与 [npm 发行图](https://github.com/lovedang/dsh-moge-novel-forge/blob/main/docs/publishing/assets/npm-publish-flow.svg)。
+
 ## 功能
 
 - **一个工作台**：左栏「墨 · 小说工坊」进入面板；书架管理多本书，书页包含概览、章页（阅读 / 编辑 / 版本对比）、蓝图（故事核、总纲、章位表、设定、地图、记事）和设置。
