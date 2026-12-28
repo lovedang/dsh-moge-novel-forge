@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 742" role="img" aria-labelledby="title desc" style="max-width:100%;height:auto;display:block">
+<title id="title">npm 发布数据流架构图</title>
+<desc id="desc">白名单 files 经 npm pack 生成 187 文件约 2.93 MB 的 tarball，用户 npm login 后按 npmjs 官方 registry 发布；Registry 提供 metadata 与 dist.tarball，用户通过 dsh plugin add 精确版本安装，DSH 加载后书稿数据始终留在本地工作区。</desc>
+<defs><marker id="ah-normal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#786F62"/></marker><marker id="ah-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B3462F"/></marker><marker id="ah-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#A56B1E"/></marker><marker id="ah-light" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#F4ECDD"/></marker></defs>
+<rect x="0" y="0" width="1240" height="742" rx="24" fill="#F6F0E4"/>
+<g font-family="'Microsoft YaHei UI','Microsoft YaHei','Segoe UI',sans-serif">
+<text x="30" y="36" font-family="'Noto Serif SC','Songti SC','STSong','SimSun',serif" font-size="19" font-weight="700" fill="#132A34">npm 发行：白名单打包 → Registry → DSH 安装</text>
+<text x="1210" y="36" text-anchor="end" font-size="12" fill="#435B61">dsh-moge-novel-forge · 0.74.3 · 待登录 npm</text>
+<text x="30" y="64" font-size="12" font-weight="700" fill="#2E746A">① 本地封装 · 只把白名单送进发行包</text>
+<g>
+<rect x="24" y="76" width="280" height="118" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="24" y="94" width="4" height="82" rx="2" fill="#1E5E68"/>
+<text x="44" y="105" font-size="17" font-weight="700" fill="#132A34">源工作区 + package.json</text>
+<text x="44" y="128" font-size="11.8" fill="#435B61">name dsh-moge-novel-forge@0.74.3</text>
+<text x="44" y="146" font-size="11.8" fill="#435B61">files 白名单 · MIT · LICENSE · README</text>
+<text x="44" y="164" font-size="11.8" fill="#435B61">repository → lovedang/dsh-moge-novel-forge</text>
+</g>
+<path d="M 304 135 L 332 135" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<g>
+<rect x="336" y="76" width="218" height="118" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="336" y="94" width="4" height="82" rx="2" fill="#BA8B40"/>
+<text x="356" y="105" font-size="17" font-weight="700" fill="#132A34">npm pack</text>
+<text x="356" y="128" font-size="12.5" fill="#435B61">只读暂存目录</text>
+<text x="356" y="146" font-size="12.5" fill="#435B61">离线生成 tarball</text>
+<text x="356" y="164" font-size="12.5" fill="#435B61">不上传 · 不调用模型</text>
+</g>
+<path d="M 554 135 L 582 135" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<g>
+<rect x="586" y="76" width="300" height="118" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="586" y="94" width="4" height="82" rx="2" fill="#2E746A"/>
+<text x="606" y="105" font-size="17" font-weight="700" fill="#132A34">.tgz 发行包</text>
+<text x="606" y="128" font-size="11.8" fill="#435B61">dsh-moge-novel-forge-0.74.3.tgz</text>
+<text x="606" y="146" font-size="11.8" fill="#435B61">187 files · 2.93 MB packed / 4.52 unpacked</text>
+<text x="606" y="164" font-size="11.8" fill="#435B61">离线 npm pack · 校验以实际 SHA-256 为准</text>
+</g>
+<path d="M 886 135 L 914 135" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<g>
+<rect x="918" y="76" width="298" height="118" rx="14" fill="#F6E9D2" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="918" y="94" width="4" height="82" rx="2" fill="#A56B1E"/>
+<text x="938" y="105" font-size="17" font-weight="700" fill="#132A34">npm publish（尚未发生）</text>
+<text x="938" y="128" font-size="12.5" fill="#435B61">npm login + OTP（仅本机输入，如需）</text>
+<text x="938" y="146" font-size="12.5" fill="#435B61">--registry=https://registry.npmjs.org/</text>
+<text x="938" y="164" font-size="12.5" fill="#435B61">状态：待登录，未发布，不虚构已完成</text>
+</g>
+<text x="30" y="236" font-size="12" font-weight="700" fill="#2E746A">② 上传与安装 · 从 Registry 到用户 DSH 工作区（npm publish → Registry → 用户安装）</text>
+<g>
+<rect x="24" y="250" width="256" height="118" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="24" y="268" width="4" height="82" rx="2" fill="#1E5E68"/>
+<text x="44" y="279" font-size="17" font-weight="700" fill="#132A34">npm Registry</text>
+<text x="44" y="302" font-size="12.5" fill="#435B61">dist-tags.latest = 0.74.3</text>
+<text x="44" y="320" font-size="12.5" fill="#435B61">metadata + dist.tarball</text>
+<text x="44" y="338" font-size="12.5" fill="#435B61">只有发布成功后才有此对象</text>
+</g>
+<path d="M 280 309 L 310 309" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<g>
+<rect x="314" y="250" width="270" height="118" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="314" y="268" width="4" height="82" rx="2" fill="#BA8B40"/>
+<text x="334" y="279" font-size="17" font-weight="700" fill="#132A34">核对发行物</text>
+<text x="334" y="302" font-size="12.5" fill="#435B61">npm view … dist.tarball</text>
+<text x="334" y="320" font-size="12.5" fill="#435B61">核对 tarball 可下载 + 版本号</text>
+<text x="334" y="338" font-size="12.5" fill="#435B61">新包/镜像延迟：显式 @0.74.3 安装</text>
+</g>
+<path d="M 584 309 L 614 309" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<g>
+<rect x="618" y="250" width="274" height="118" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="618" y="268" width="4" height="82" rx="2" fill="#2E746A"/>
+<text x="638" y="279" font-size="17" font-weight="700" fill="#132A34">安装到 DSH profile</text>
+<text x="638" y="302" font-size="12.5" fill="#435B61">dsh plugin --profile &lt;p&gt; add</text>
+<text x="638" y="320" font-size="12.5" fill="#435B61">dsh-moge-novel-forge@0.74.3</text>
+<text x="638" y="338" font-size="12.5" fill="#435B61">发布 24h 内用精确版本更稳</text>
+</g>
+<path d="M 892 309 L 922 309" fill="none" stroke="#786F62" stroke-width="2.1" stroke-linecap="round"  marker-end="url(#ah-normal)"/>
+<g>
+<rect x="926" y="250" width="290" height="118" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="926" y="268" width="4" height="82" rx="2" fill="#1E5E68"/>
+<text x="946" y="279" font-size="17" font-weight="700" fill="#132A34">宿主加载</text>
+<text x="946" y="302" font-size="11.8" fill="#435B61">engines.dsh ^0.4.0-rc.1</text>
+<text x="946" y="320" font-size="11.8" fill="#435B61">cordis.patch.yml → id: novel-forge</text>
+<text x="946" y="338" font-size="11.8" fill="#435B61">client ModuleLoader id: dsh-moge-novel-forge</text>
+</g>
+<path d="M 1071 368 C 1071 390, 1071 390, 1071 406" fill="none" stroke="#435B61" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"  marker-end="url(#ah-normal)"/>
+<rect x="24" y="406" width="1192" height="76" rx="14" fill="#E6EEEA" stroke="#C9BFAC" stroke-width="1.4"/>
+<g><rect x="44" y="419" width="92" height="24" rx="12" fill="#1E5E68" stroke="none"/><text x="90" y="435.5" text-anchor="middle" font-size="11.5" font-weight="700" fill="#fff">本地数据</text></g>
+<text x="150" y="438" font-family="'Noto Serif SC','Songti SC','STSong','SimSun',serif" font-size="18" font-weight="700" fill="#132A34">墨阁 · 小说工坊工作区（用户本地）</text>
+<text x="150" y="460" font-size="12" fill="#435B61">书稿 / 设定 / 章纲 / 审校 / 运行记录 / 导出 → &lt;workspace&gt;/novels/；模型调用走 DSH 当前配置的 provider</text>
+<text x="30" y="524" font-family="'Noto Serif SC','Songti SC','STSong','SimSun',serif" font-size="18" font-weight="700" fill="#132A34">发行边界：装进包里的、不装进包里的、永远不进包的</text>
+<g>
+<rect x="24" y="544" width="384" height="136" rx="14" fill="#FFFDF7" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="24" y="562" width="4" height="100" rx="2" fill="#2E746A"/>
+<text x="44" y="573" font-size="17" font-weight="700" fill="#132A34">会装进 tarball</text>
+<text x="44" y="596" font-size="11.8" fill="#435B61">index.js · client/ · lib/ · assets/ · locale/</text>
+<text x="44" y="614" font-size="11.8" fill="#435B61">icon.svg · cordis.patch.yml</text>
+<text x="44" y="632" font-size="11.8" fill="#435B61">LICENSE · README · NOTICE · GUIDE / DETAIL / TESTING</text>
+<text x="44" y="650" font-size="11.8" fill="#435B61">docs/design 与 docs/contracts 的选定文档</text>
+</g>
+<g>
+<rect x="426" y="544" width="386" height="136" rx="14" fill="#F6E9D2" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="426" y="562" width="4" height="100" rx="2" fill="#A56B1E"/>
+<text x="446" y="573" font-size="17" font-weight="700" fill="#132A34">不会装进 tarball</text>
+<text x="446" y="596" font-size="11.8" fill="#435B61">scripts/ 与测试（留在 GitHub 供审查）</text>
+<text x="446" y="614" font-size="11.8" fill="#435B61">docs/screenshots/（14.4 MB）· 内部 HANDOVER / ROADMAP</text>
+<text x="446" y="632" font-size="11.8" fill="#435B61">novels/ · .tmp/ · .backup/ · 本机路径 · 任务数据</text>
+<text x="446" y="650" font-size="11.8" fill="#435B61">因此包更小，也不泄露个人书稿</text>
+</g>
+<g>
+<rect x="830" y="544" width="386" height="136" rx="14" fill="#F5E3DA" stroke="#C9BFAC" stroke-width="1.4"/>
+<rect x="830" y="562" width="4" height="100" rx="2" fill="#B3462F"/>
+<text x="850" y="573" font-size="17" font-weight="700" fill="#132A34">凭据与真实副作用</text>
+<text x="850" y="596" font-size="11.8" fill="#435B61">npm token 只在 npm CLI 凭据存储；不进包/文档/页面</text>
+<text x="850" y="614" font-size="11.8" fill="#435B61">OTP 只在本机终端输入；发布需要你登录 npm</text>
+<text x="850" y="632" font-size="11.8" fill="#435B61">发布后版本不可覆盖；npm 未发布前不声称可 npm 安装</text>
+<text x="850" y="650" font-size="11.8" fill="#435B61">社区收录 ≠ npm 发布；两条链路可独立完成</text>
+</g>
+<text x="30" y="712" font-size="12" fill="#435B61">当前状态（2026-12-28）：GitHub 已公开；npm 尚未登录 / 未发布。登录后执行 npm publish，再核对 registry metadata 与 dist.tarball。</text>
+</g>
+</svg>
