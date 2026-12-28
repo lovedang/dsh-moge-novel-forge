@@ -43,6 +43,7 @@ const COPY = [
   'docs/preview.zh.svg',
   'docs/contracts',
   'docs/design',
+  'docs/publishing',
 ]
 
 const copyInto = async rel => {
