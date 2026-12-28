@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300" role="img" aria-label="Novel workspace: a book, three chapter rows with progress, a progress ring and a pen nib">
+  <defs>
+    <linearGradient id="spine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f6edda"/>
+      <stop offset="1" stop-color="#e6d7bd"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#d98a52"/>
+      <stop offset="1" stop-color="#b85f2e"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 工作区外壳 -->
+  <rect x="28" y="24" width="584" height="252" rx="18" fill="#1d1f24" stroke="#34373f"/>
+
+  <!-- 书脊 -->
+  <rect x="56" y="52" width="54" height="196" rx="9" fill="url(#spine)" stroke="#c8b69c"/>
+  <rect x="70" y="88" width="26" height="3" rx="1.5" fill="#c3ad8d"/>
+  <rect x="70" y="102" width="20" height="3" rx="1.5" fill="#c3ad8d"/>
+  <rect x="70" y="116" width="24" height="3" rx="1.5" fill="#c3ad8d"/>
+  <circle cx="83" cy="196" r="6" fill="#c2703f"/>
+
+  <!-- 章行 -->
+  <g>
+    <rect x="134" y="60" width="340" height="44" rx="10" fill="#262a31" stroke="#363a44"/>
+    <rect x="146" y="72" width="4" height="20" rx="2" fill="#46b87a"/>
+    <rect x="162" y="70" width="120" height="6" rx="3" fill="#8b929e"/>
+    <rect x="162" y="84" width="76" height="5" rx="2.5" fill="#565c67"/>
+    <rect x="320" y="76" width="138" height="6" rx="3" fill="#3a3f49"/>
+    <rect x="320" y="76" width="86" height="6" rx="3" fill="url(#ink)"/>
+  </g>
+  <g>
+    <rect x="134" y="116" width="340" height="44" rx="10" fill="#262a31" stroke="#363a44"/>
+    <rect x="146" y="128" width="4" height="20" rx="2" fill="#46b87a"/>
+    <rect x="162" y="126" width="104" height="6" rx="3" fill="#8b929e"/>
+    <rect x="162" y="140" width="68" height="5" rx="2.5" fill="#565c67"/>
+    <rect x="320" y="132" width="138" height="6" rx="3" fill="#3a3f49"/>
+    <rect x="320" y="132" width="138" height="6" rx="3" fill="url(#ink)"/>
+  </g>
+  <g>
+    <rect x="134" y="172" width="340" height="44" rx="10" fill="#22252b" stroke="#3d424c" stroke-dasharray="6 5"/>
+    <rect x="146" y="184" width="4" height="20" rx="2" fill="#c2703f"/>
+    <rect x="162" y="182" width="88" height="6" rx="3" fill="#6d7480"/>
+    <rect x="162" y="196" width="52" height="5" rx="2.5" fill="#4a4f59"/>
+    <rect x="320" y="188" width="138" height="6" rx="3" fill="#3a3f49"/>
+    <rect x="320" y="188" width="17" height="6" rx="3" fill="url(#ink)"/>
+  </g>
+
+  <!-- 完成度环 -->
+  <circle cx="540" cy="112" r="34" fill="none" stroke="#4b515c" stroke-width="8"/>
+  <circle cx="540" cy="112" r="34" fill="none" stroke="#c2703f" stroke-width="8" stroke-linecap="round"
+          stroke-dasharray="120 214" transform="rotate(-90 540 112)"/>
+
+  <!-- 笔尖 -->
+  <path d="M540 190 L572 226 L508 226 Z" fill="url(#ink)"/>
+  <circle cx="540" cy="219" r="4.5" fill="#1d1f24"/>
+
+  <!-- 底部总进度 -->
+  <rect x="56" y="252" width="528" height="4" rx="2" fill="#34373f"/>
+  <rect x="56" y="252" width="216" height="4" rx="2" fill="url(#ink)"/>
+</svg>

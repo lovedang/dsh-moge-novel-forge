@@ -1,0 +1,56 @@
+# dsh-moge-novel-forge —— 墨阁 · 小说工坊
+#
+# 安装后本插件向 DSH 注册：
+#   · 一组 novel_* 工具（建书 / 设定卡 / 大纲 / 写章 / 审校 / 定稿 / 体检 / 导出 / 调参）
+#   · 13 个随书工艺技能（写前必读的行文与结构方法）
+#   · 一组 /novel-* 斜杠命令（人可直接驱动）
+#   · 一段「在小说工作区里自动生效」的系统提示
+#
+# 用户可调项都在 config 里；改完重启会话生效。
+- insert:
+    - id: novel-forge
+      name: dsh-moge-novel-forge
+      config:
+        # 书的默认根目录：<工作区>/novelRoot
+        novelRoot: novels
+        # 新书默认值（可在每本书的 book.toml 里覆盖）
+        defaultTargetWords: 150000
+        defaultChapterWords: 2500
+        defaultBatchSize: 5
+        # 单次工具调用内最多自动写几章（防止一次调用跑太久）
+        maxChaptersPerCall: 3
+        # 定稿被审校拦住时，自动按审校清单返修（false = 停下来等人）
+        autoRevise: true
+        # 单章最多自动返修几轮（2 轮通常够收敛）
+        maxReviseAttempts: 2
+        # 同时运行的后台任务上限（每书一个；同书始终串行，0 = 不限）
+        maxConcurrentJobs: 2
+        # 写手温度（0–1.2）；book.toml 的 [tuning] temperature 优先
+        temperature: 0.85
+        # 生成用的模型；留空 = 跟随当前会话默认模型
+        provider: ''
+        model: ''
+        # 思考型模型（MiniMax M 系列、o 系列等）建议设成 low：写小说这类长输出任务里，
+        # 思考会把输出预算吃光（正文一个字都没有）。留空 = 用模型默认。
+        reasoningEffort: ''
+        # 审校硬门：true 时 overall=blocked 的章不允许定稿
+        blockOnReviewFailure: true
+        # 工作台面板额外列出的书（书目录绝对路径）；默认只扫 <工作区>/novels
+        # 最近打开过的书会自动记住，不必写在这里。
+        extraBooks: []
+        # 行文红线（确定性扫描）额外禁写的正则；空数组 = 只用内置规则
+        forbiddenPatterns: []
+        # 万能副词预算（每章）
+        adverbBudget: 5
+        # 每章定稿后把正文里发生的变化写回设定卡（谁到了哪、东西在谁手里、哪块地盘易主）。
+        # 每章多一次模型调用；想省调用可以关掉。
+        factsWriteback: true
+        # 角色心智：定稿后在同一次事实回写里顺手更新每个角色的私有时间线（认知/目标/打算），
+        # 写前与审校按各角色视界约束言行。默认开；关掉只保留客观事实回写。
+        characterMinds: true
+        # 角色参演（草稿层）：写章前让在场角色按各自私有视界先演，经一次最小边界评审后，
+        # 把批准的台词/动作强制写进草稿（不改正史、不越过定稿门）。默认开；关闭回到直接写。
+        characterPerformance: true
+        # 调试通道（面板 /ui、/debug/last）：只给「模拟用户操作」的外部驱动用，默认关。
+        # 打开后页面会把当前视图与关键控件的屏幕位置报到后端。
+        debug: false

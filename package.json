@@ -1,0 +1,71 @@
+{
+  "name": "dsh-moge-novel-forge",
+  "version": "0.74.3",
+  "type": "module",
+  "description": "DeepSeek Harness novel-writing workspace: bookshelf, outlines and chapter planning, drafting/review/revision/finalization, setting cards and maps, export, and live model-output preview.",
+  "icon": "icon.svg",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client/client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client",
+    "lib",
+    "assets",
+    "locale",
+    "icon.svg",
+    "cordis.patch.yml",
+    "NOTICE.md",
+    "LICENSE",
+    "README.md",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
+    "docs/GUIDE.md",
+    "docs/LONG-RUN.md",
+    "docs/TESTING.md",
+    "docs/preview.svg",
+    "docs/preview.zh.svg",
+    "docs/contracts",
+    "docs/design"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "license": "MIT",
+  "author": "墨阁 · 小说工坊 contributors",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "dsh",
+    "novel",
+    "novel-writing",
+    "writing-workspace",
+    "chinese-fiction"
+  ],
+  "engines": {
+    "dsh": "^0.4.0-rc.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lovedang/dsh-moge-novel-forge.git"
+  },
+  "homepage": "https://github.com/lovedang/dsh-moge-novel-forge#readme",
+  "bugs": {
+    "url": "https://github.com/lovedang/dsh-moge-novel-forge/issues"
+  }
+}
