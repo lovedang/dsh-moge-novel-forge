@@ -24,7 +24,7 @@ DeepSeek Harness（DSH）插件：把小说创作做成一个可见的工作区�
 dsh plugin --profile <你的 profile> add dsh-moge-novel-forge@0.74.3
 ```
 
-从 GitHub 源码安装（把 `lovedang` 换成仓库所有者）：
+从 GitHub 源码安装：
 
 ```powershell
 dsh plugin --profile <你的 profile> add github:lovedang/dsh-moge-novel-forge
