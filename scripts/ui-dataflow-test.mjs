@@ -2123,6 +2123,308 @@ async function testLengthConfigUi() {
   check('影响预览 · 未改动、非法阈值或越界规模不产生误导提示', unchangedPreview.length === 0 && invalidPreview.length === 0 && invalidScalePreview.length === 0, JSON.stringify({ unchangedPreview, invalidPreview, invalidScalePreview }))
 }
 
+async function testShelfManagementUi() {
+  /* ---- A. 卡片结构 · 菜单删除 · 回收站恢复 / 彻底删除 ---- */
+  const makeShelfBook = patch => ({
+    dir: DIR_A,
+    title: '甲书',
+    titlePending: false,
+    genre: '悬疑',
+    style: '冷峻',
+    stage: 'serial',
+    stageLabel: '连载',
+    words: 20000,
+    targetWords: 30000,
+    finalized: 2,
+    totalChapters: 10,
+    chapters: 10,
+    pending: 0,
+    archived: false,
+    running: false,
+    ...patch,
+  })
+  let shelfBooks = [makeShelfBook()]
+  let trashItems = []
+  const originalBook = makeShelfBook()
+  const trashId = 'tb1'
+  const deletedAt = new Date(2026, 11, 28, 21, 5).getTime()
+  const calls = mockFetch(async call => {
+    if (call.method === 'GET' && call.path === '/books') {
+      return { status: 200, body: { books: shelfBooks, archived: shelfBooks.filter(book => book.archived).length, trashCount: trashItems.length } }
+    }
+    if (call.method === 'GET' && call.path === '/book/trash') {
+      return { status: 200, body: { items: trashItems, count: trashItems.filter(item => item.exists).length } }
+    }
+    if (call.method === 'POST' && call.path === '/book/delete') {
+      const target = shelfBooks.find(book => book.dir === call.body?.book)
+      if (!target) return { status: 400, body: { error: '这本书不在书架里。' } }
+      if (call.body?.confirmTitle !== target.title) return { status: 400, body: { error: '书名不匹配，删除已取消。请刷新书架后再试。' } }
+      if (target.running) return { status: 409, body: { error: '这本书还有任务在运行，先停下或等它结束后再删除。' } }
+      shelfBooks = shelfBooks.filter(book => book !== target)
+      trashItems = [{ id: trashId, title: target.title, originalDir: target.dir, deletedAt, exists: true }]
+      return { status: 200, body: { ok: true, entry: trashItems[0], book: null } }
+    }
+    if (call.method === 'POST' && call.path === '/book/trash/restore') {
+      const item = trashItems.find(entry => entry.id === call.body?.id)
+      if (!item) return { status: 400, body: { error: '这条回收站记录已经不在了。' } }
+      if (shelfBooks.some(book => book.dir === item.originalDir)) return { status: 400, body: { error: '原目录已有内容，不能覆盖。' } }
+      shelfBooks = [...shelfBooks, { ...originalBook }]
+      trashItems = trashItems.filter(entry => entry !== item)
+      return { status: 200, body: { ok: true, entry: item, book: shelfBooks[shelfBooks.length - 1] } }
+    }
+    if (call.method === 'POST' && call.path === '/book/trash/purge') {
+      const item = trashItems.find(entry => entry.id === call.body?.id)
+      if (!item) return { status: 400, body: { error: '这条回收站记录已经不在了。' } }
+      if (call.body?.confirmTitle !== item.title) return { status: 400, body: { error: '书名不匹配，彻底删除已取消。' } }
+      trashItems = trashItems.filter(entry => entry !== item)
+      return { status: 200, body: { ok: true, entry: item } }
+    }
+    return commonGet(call, makeState(DIR_A)) ?? { status: 200, body: {} }
+  })
+  const shelfPatch = () => ({
+    open: true,
+    route: { name: 'shelf' },
+    book: null,
+    books: [...shelfBooks],
+    archivedCount: 0,
+    trashCount: trashItems.length,
+    state: null,
+    models: MODELS,
+    menuFor: null,
+    renaming: null,
+    confirm: null,
+    error: null,
+    notice: null,
+  })
+  const ShelfHost = () => h(debug.components.Shelf, { s: debug.store })
+  resetStore(shelfPatch())
+  const rt = createRuntime(ShelfHost, {})
+  rt.render()
+  await settle()
+  const card = () => findAll(rt.tree, node => node.type === 'article' && node.props?.['data-nf-book'] === DIR_A)[0]
+  const initialCard = card()
+  const main = findAll(initialCard, node => node.type === 'button' && node.props?.className === 'nf-card-main')[0]
+  const more = findAll(initialCard, node => node.props?.['data-nf-more'] === DIR_A)[0]
+  check(
+    '书架卡片：article 容器 + 主按钮与「⋯」兄弟按钮，不再嵌套 role=button / 冒泡键盘事件',
+    Boolean(initialCard && main && more) &&
+      initialCard.props.role === undefined &&
+      typeof initialCard.props.onClick === 'undefined' &&
+      typeof initialCard.props.onKeyDown === 'undefined' &&
+      main.props.role === undefined &&
+      main.props['aria-label'] === '打开《甲书》' &&
+      findAll(main, node => node === more).length === 0 &&
+      findAll(initialCard, node => node.props?.['data-nf-more'] === DIR_A).length === 1 &&
+      findAll(initialCard, node => node.props?.className === 'nf-card-name').length === 1 &&
+      more.props['aria-haspopup'] === 'menu' &&
+      more.props['aria-expanded'] === 'false',
+    JSON.stringify({ cardRole: initialCard?.props?.role, mainLabel: main?.props?.['aria-label'], more: Boolean(more) }),
+  )
+  const titleRule = source.match(/\.nf-card-title\{[^}]*\}/u)?.[0] ?? ''
+  const flagRule = source.match(/\.nf-card-flag\{[^}]*\}/u)?.[0] ?? ''
+  const moreRule = source.match(/\.nf-card-more\{[^}]*\}/u)?.[0] ?? ''
+  const menuRule = source.match(/\.nf-menu\{[^}]*\}/u)?.[0] ?? ''
+  const shelfRule = source.match(/\.nf-shelf\{[^}]*\}/u)?.[0] ?? ''
+  const headRule = source.match(/\.nf-shelf-head\{[^}]*\}/u)?.[0] ?? ''
+  check(
+    '书架样式：标题为「⋯」留位、归档徽标在流内、菜单抬升层级、窄屏可收缩换行',
+    titleRule.includes('display:flex') &&
+      titleRule.includes('padding-right:30px') &&
+      flagRule.includes('display:inline-flex') &&
+      !flagRule.includes('position:absolute') &&
+      moreRule.includes('position:absolute') &&
+      moreRule.includes('right:10px') &&
+      menuRule.includes('z-index:32') &&
+      source.includes('.nf-card.menu-open{z-index:30;}') &&
+      source.includes('.nf-card{display:block;position:relative;') &&
+      source.includes('.nf-card-main:focus-visible{outline:2px solid var(--nf-ink);outline-offset:3px;}') &&
+      /\.nf-menu-item:disabled\{[^}]*cursor:not-allowed/u.test(source) &&
+      shelfRule.includes('minmax(min(100%,272px),1fr)') &&
+      headRule.includes('flex-wrap:wrap'),
+    JSON.stringify({ titleRule, flagRule: flagRule.slice(0, 100), moreRule: moreRule.slice(0, 120), menuRule: menuRule.slice(0, 140), shelfRule }),
+  )
+
+  clickButton(more)
+  rt.render()
+  const openCard = card()
+  check(
+    '书架菜单：「⋯」只开菜单不打开书，打开菜单的卡片提升层级',
+    debug.store.menuFor === DIR_A &&
+      debug.store.route.name === 'shelf' &&
+      String(openCard?.props?.className).includes('menu-open') &&
+      findAll(openCard, node => node.props?.role === 'menu').length === 1 &&
+      findAll(openCard, node => node.props?.['data-nf-more'] === DIR_A)[0]?.props?.['aria-expanded'] === 'true',
+    JSON.stringify({ menuFor: debug.store.menuFor, route: debug.store.route, cls: openCard?.props?.className }),
+  )
+  const trashItem = findAction(rt.tree, 'trash-book')[0]
+  check(
+    '书架菜单：有「删除（移入回收站）…」入口且标为危险项',
+    Boolean(trashItem) &&
+      textOf(trashItem).includes('删除（移入回收站）') &&
+      trashItem.props.role === 'menuitem' &&
+      !trashItem.props.disabled &&
+      String(trashItem.props.className).includes('danger'),
+    JSON.stringify({ text: textOf(trashItem), className: trashItem?.props?.className, disabled: trashItem?.props?.disabled }),
+  )
+  clickButton(trashItem)
+  rt.render()
+  await settle(() => Boolean(debug.store.confirm))
+  const confirmDelete = debug.store.confirm
+  check(
+    '书架删除：先弹确认框说明可恢复、标危险；菜单收起且此时不发删除请求',
+    confirmDelete?.title === '删除这本书？' &&
+      confirmDelete?.danger === true &&
+      confirmDelete?.ok === '移入回收站' &&
+      String(confirmDelete?.message).includes('回收站') &&
+      String(confirmDelete?.message).includes('恢复') &&
+      !calls.some(call => call.path === '/book/delete') &&
+      debug.store.menuFor === null &&
+      debug.store.route.name === 'shelf',
+    JSON.stringify({ confirm: confirmDelete, menuFor: debug.store.menuFor }),
+  )
+  confirmDelete?.onOk()
+  await settle(() => shelfBooks.length === 0 && debug.store.books?.length === 0 && /已移入回收站/u.test(String(debug.store.notice ?? '')) && debug.store.trashCount === 1)
+  debug.store.confirm = null
+  rt.render()
+  const deleteCall = calls.filter(call => call.method === 'POST' && call.path === '/book/delete').at(-1)
+  check(
+    '书架删除：确认后带书名 POST /book/delete，卡片消失、角标与提示同步',
+    deleteCall?.body?.book === DIR_A &&
+      deleteCall?.body?.confirmTitle === '甲书' &&
+      debug.store.books.length === 0 &&
+      debug.store.trashCount === 1 &&
+      /《甲书》已移入回收站/u.test(String(debug.store.notice ?? '')) &&
+      !debug.store.error &&
+      textOf(findAction(rt.tree, 'open-trash')[0]).includes('回收站（1）') &&
+      !card(),
+    JSON.stringify({ deleteCall: deleteCall?.body, books: debug.store.books?.length, trashCount: debug.store.trashCount, notice: debug.store.notice, error: debug.store.error }),
+  )
+
+  clickButton(findAction(rt.tree, 'open-trash')[0])
+  await settle(() => calls.some(call => call.path === '/book/trash') && textOf(rt.tree).includes('书架回收站') && textOf(rt.tree).includes('甲书'), 2500)
+  const dialog = findAll(rt.tree, node => node.props?.role === 'dialog' && node.props?.['aria-labelledby'] === 'nf-trash-title')[0]
+  const dialogText = textOf(dialog)
+  check(
+    '回收站：抽屉列出书名、原目录与删除时间，并提供恢复/彻底删除两个明确动作',
+    Boolean(dialog) &&
+      dialogText.includes('书架回收站') &&
+      dialogText.includes('甲书') &&
+      dialogText.includes(DIR_A) &&
+      dialogText.includes('删除于 2026-12-28 21:05') &&
+      dialogText.includes('可以恢复到原路径') &&
+      findAction(rt.tree, `trash-restore:${trashId}`).length === 1 &&
+      findAction(rt.tree, `trash-purge:${trashId}`).length === 1 &&
+      !dialogText.includes('回收站是空的'),
+    JSON.stringify({ dialogText: dialogText.slice(0, 300), actions: findAll(rt.tree, node => String(node.props?.['data-nf-action'] ?? '').startsWith('trash-')).map(node => node.props['data-nf-action']) }),
+  )
+  clickButton(findAction(rt.tree, `trash-restore:${trashId}`)[0])
+  await settle(() => shelfBooks.length === 1 && trashItems.length === 0 && debug.store.books?.length === 1 && /已恢复/u.test(String(debug.store.notice ?? '')) && debug.store.trashCount === 0 && !textOf(rt.tree).includes('正在读取回收站'), 2500)
+  rt.render()
+  const restoreCall = calls.filter(call => call.method === 'POST' && call.path === '/book/trash/restore').at(-1)
+  check(
+    '回收站恢复：POST /book/trash/restore 后回到书架，角标清零、抽屉显示空态',
+    restoreCall?.body?.id === trashId &&
+      Boolean(card()) &&
+      /已恢复《甲书》/u.test(String(debug.store.notice ?? '')) &&
+      debug.store.trashCount === 0 &&
+      debug.store.books.some(book => book.dir === DIR_A) &&
+      textOf(findAction(rt.tree, 'open-trash')[0]) === '回收站' &&
+      textOf(rt.tree).includes('回收站是空的') &&
+      !debug.store.error,
+    JSON.stringify({ restoreCall: restoreCall?.body, books: debug.store.books?.map(book => book.dir), trashCount: debug.store.trashCount, notice: debug.store.notice, empty: textOf(rt.tree).includes('回收站是空的') }),
+  )
+
+  clickButton(findButtonByText(rt.tree, '关闭')[0])
+  await settle(() => !textOf(rt.tree).includes('书架回收站'))
+  clickButton(findAll(rt.tree, node => node.props?.['data-nf-more'] === DIR_A)[0])
+  rt.render()
+  clickButton(findAction(rt.tree, 'trash-book')[0])
+  rt.render()
+  await settle(() => Boolean(debug.store.confirm))
+  debug.store.confirm?.onOk()
+  await settle(() => calls.filter(call => call.method === 'POST' && call.path === '/book/delete').length === 2 && shelfBooks.length === 0 && debug.store.books?.length === 0 && debug.store.trashCount === 1 && /已移入回收站/u.test(String(debug.store.notice ?? '')), 2500)
+  debug.store.confirm = null
+  rt.render()
+  clickButton(findAction(rt.tree, 'open-trash')[0])
+  await settle(() => Boolean(findAction(rt.tree, `trash-purge:${trashId}`)[0]), 2500)
+  clickButton(findAction(rt.tree, `trash-purge:${trashId}`)[0])
+  rt.render()
+  await settle(() => Boolean(debug.store.confirm))
+  const confirmPurge = debug.store.confirm
+  check(
+    '回收站彻底删除：先弹不可撤销的确认框，未确认前不发删除请求',
+    confirmPurge?.title === '彻底删除这本书？' &&
+      confirmPurge?.danger === true &&
+      confirmPurge?.ok === '彻底删除' &&
+      String(confirmPurge?.message).includes('不可撤销') &&
+      calls.filter(call => call.path === '/book/trash/purge').length === 0 &&
+      trashItems.length === 1,
+    JSON.stringify({ title: confirmPurge?.title, danger: confirmPurge?.danger, message: String(confirmPurge?.message ?? '').slice(0, 120), purgeCalls: calls.filter(call => call.path === '/book/trash/purge').length }),
+  )
+  confirmPurge?.onOk()
+  await settle(() => trashItems.length === 0 && debug.store.trashCount === 0 && /已彻底删除/u.test(String(debug.store.notice ?? '')) && textOf(rt.tree).includes('回收站是空的'), 2500)
+  debug.store.confirm = null
+  rt.render()
+  const purgeCall = calls.filter(call => call.method === 'POST' && call.path === '/book/trash/purge').at(-1)
+  check(
+    '回收站彻底删除：确认后带 id 与书名 POST，回收站清空并显示空态',
+    purgeCall?.body?.id === trashId &&
+      purgeCall?.body?.confirmTitle === '甲书' &&
+      trashItems.length === 0 &&
+      shelfBooks.length === 0 &&
+      debug.store.books.length === 0 &&
+      debug.store.trashCount === 0 &&
+      /已彻底删除《甲书》/u.test(String(debug.store.notice ?? '')) &&
+      !debug.store.error &&
+      textOf(rt.tree).includes('回收站是空的') &&
+      rt.errors.length === 0,
+    JSON.stringify({ purgeCall: purgeCall?.body, trashCount: debug.store.trashCount, notice: debug.store.notice, error: debug.store.error, errors: rt.errors }),
+  )
+  rt.unmount()
+
+  /* ---- B. 已归档徽标在标题流内 · 运行中书禁用删除 ---- */
+  shelfBooks = [
+    makeShelfBook({ archived: true, stage: 'blueprint', stageLabel: '蓝图' }),
+    makeShelfBook({ dir: DIR_B, title: '乙书', running: true, runningJob: { id: 'j1', label: '自动连载', text: '写第 2 章' } }),
+  ]
+  trashItems = []
+  const callsBefore = calls.length
+  resetStore({ ...shelfPatch(), archivedCount: 1 })
+  const rtRun = createRuntime(ShelfHost, {})
+  rtRun.render()
+  await settle()
+  const cards = () => findAll(rtRun.tree, node => node.type === 'article' && String(node.props?.className ?? '').includes('nf-card'))
+  const archivedCard = cards().find(node => node.props['data-nf-book'] === DIR_A)
+  const runningCard = cards().find(node => node.props['data-nf-book'] === DIR_B)
+  const titleNode = findAll(archivedCard, node => node.props?.className === 'nf-card-title')[0]
+  check(
+    '书架卡片：已归档徽标在标题流内，与书名/阶段并列而非绝对定位覆盖',
+    Boolean(archivedCard && titleNode) &&
+      findAll(titleNode, node => node.props?.className === 'nf-card-flag' && textOf(node) === '已归档').length === 1 &&
+      findAll(titleNode, node => node.props?.className === 'nf-card-name')[0]?.children?.[0] === '甲书' &&
+      findAll(titleNode, node => node.props?.className === 'nf-card-stage').length === 1 &&
+      findAll(archivedCard, node => node.props?.className === 'nf-card-more').length === 1,
+    JSON.stringify({ title: textOf(titleNode), archived: Boolean(archivedCard), running: Boolean(runningCard) }),
+  )
+  clickButton(findAll(runningCard, node => node.props?.['data-nf-more'] === DIR_B)[0])
+  rtRun.render()
+  const blockedTrash = findAction(rtRun.tree, 'trash-book')[0]
+  blockedTrash?.props?.onClick?.({ stopPropagation() {} })
+  rtRun.render()
+  check(
+    '书架运行中：删除菜单项禁用并说明先停任务；触发也不会弹确认框或发请求',
+    Boolean(blockedTrash) &&
+      blockedTrash.props.disabled === true &&
+      textOf(blockedTrash).includes('删除（请先停下正在运行的任务）') &&
+      String(blockedTrash.props.title).includes('先停下') &&
+      debug.store.confirm === null &&
+      calls.filter(call => call.path === '/book/delete').length === 2 &&
+      calls.length === callsBefore,
+    JSON.stringify({ text: textOf(blockedTrash), disabled: blockedTrash?.props?.disabled, title: blockedTrash?.props?.title, confirm: debug.store.confirm, newCalls: calls.slice(callsBefore).map(call => call.path) }),
+  )
+  rtRun.unmount()
+}
+
 /* ------------------------------------------------------------ 运行 */
 
 check('模块可加载并暴露调试钩子', typeof mod?.apply === 'function' && Boolean(debug?.store))
@@ -2143,6 +2445,7 @@ for (const [name, fn] of [
   ['14 返修字数与超限透明提示', testReviseLengthFeedback],
   ['15 实时正文输出面板', testLiveOutput],
   ['16 推荐/自定义字数配置 UI 数据流', testLengthConfigUi],
+  ['17 书架删除/回收站/卡片结构', testShelfManagementUi],
 ]) {
   try {
     await fn()
