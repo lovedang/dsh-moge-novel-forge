@@ -2467,6 +2467,451 @@ async function testShelfManagementUi() {
   rtRun.unmount()
 }
 
+async function testShelfBatchUi() {
+  const deletedAt = new Date(2026, 11, 29, 9, 30).getTime()
+  const makeBook = patch => ({
+    dir: DIR_A,
+    title: '甲书',
+    titlePending: false,
+    genre: '悬疑',
+    style: '冷峻',
+    stage: 'serial',
+    stageLabel: '连载',
+    words: 20000,
+    targetWords: 30000,
+    finalized: 2,
+    totalChapters: 10,
+    chapters: 10,
+    pending: 0,
+    archived: false,
+    running: false,
+    ...patch,
+  })
+  let shelfBooks = [makeBook(), makeBook({ dir: DIR_B, title: '乙书', words: 5000, finalized: 0 })]
+  let trashItems = []
+  let trashSeq = 0
+  const calls = mockFetch(async call => {
+    if (call.method === 'GET' && call.path === '/books') {
+      return { status: 200, body: { books: shelfBooks, archived: shelfBooks.filter(book => book.archived).length, trashCount: trashItems.length } }
+    }
+    if (call.method === 'GET' && call.path === '/book/trash') {
+      return { status: 200, body: { items: trashItems, count: trashItems.filter(item => item.exists).length } }
+    }
+    if (call.method === 'POST' && call.path === '/archive-batch') {
+      const dirs = Array.isArray(call.body?.books) ? call.body.books : []
+      if (call.body?.archived === undefined) return { status: 400, body: { error: '缺少 archived' } }
+      if (dirs.length === 0) return { status: 400, body: { error: '先选择至少一本书。' } }
+      const targets = shelfBooks.filter(book => dirs.includes(book.dir))
+      if (targets.length !== dirs.length) return { status: 400, body: { error: '有书不在书架里。' } }
+      if (targets.some(book => book.runningJob)) return { status: 409, body: { error: '这本书还有任务在运行。' } }
+      const archived = Boolean(call.body.archived)
+      const changed = targets.filter(book => Boolean(book.archived) !== archived)
+      shelfBooks = shelfBooks.map(book => (dirs.includes(book.dir) ? { ...book, archived } : book))
+      return { status: 200, body: { ok: true, archived, count: changed.length, dirs } }
+    }
+    if (call.method === 'POST' && call.path === '/book/delete-batch') {
+      const items = Array.isArray(call.body?.books) ? call.body.books : []
+      if (items.length === 0) return { status: 400, body: { error: '先选择至少一本书。' } }
+      const targets = []
+      for (const item of items) {
+        const book = shelfBooks.find(entry => entry.dir === item?.book)
+        if (!book) return { status: 400, body: { error: '有书不在书架里。' } }
+        if (item?.confirmTitle !== (book.title ?? '')) return { status: 400, body: { error: '书名不匹配，删除已取消。' } }
+        if (book.runningJob) return { status: 409, body: { error: '这本书还有任务在运行，先停下或等它结束后再删除。' } }
+        targets.push(book)
+      }
+      const moved = targets.map(book => ({ id: `tb${++trashSeq}`, title: book.title, originalDir: book.dir, deletedAt, exists: true }))
+      shelfBooks = shelfBooks.filter(book => !targets.includes(book))
+      trashItems = [...moved, ...trashItems]
+      return { status: 200, body: { ok: true, count: moved.length, moved } }
+    }
+    if (call.method === 'POST' && call.path === '/book/trash/restore-batch') {
+      const ids = Array.isArray(call.body?.ids) ? call.body.ids : []
+      if (ids.length === 0) return { status: 400, body: { error: '先选择要恢复的书。' } }
+      const targets = trashItems.filter(item => ids.includes(item.id))
+      if (targets.length !== ids.length) return { status: 400, body: { error: '这条回收站记录已经不在了。' } }
+      if (targets.some(item => item.exists === false)) return { status: 400, body: { error: '目录已不在磁盘上，无法恢复。' } }
+      if (targets.some(item => shelfBooks.some(book => book.dir === item.originalDir))) return { status: 400, body: { error: '原目录已经有内容。' } }
+      const books = targets.map(item => makeBook({ dir: item.originalDir, title: item.title, words: 1000, finalized: 0 }))
+      shelfBooks = [...shelfBooks, ...books]
+      trashItems = trashItems.filter(item => !ids.includes(item.id))
+      return { status: 200, body: { ok: true, count: targets.length, restored: targets, books } }
+    }
+    if (call.method === 'POST' && call.path === '/book/trash/purge-batch') {
+      const items = Array.isArray(call.body?.items) ? call.body.items : []
+      if (items.length === 0) return { status: 400, body: { error: '先选择要彻底删除的书。' } }
+      const targets = []
+      for (const item of items) {
+        const found = trashItems.find(entry => entry.id === item?.id)
+        if (!found) return { status: 400, body: { error: '这条回收站记录已经不在了。' } }
+        if (item?.confirmTitle !== found.title) return { status: 400, body: { error: '书名不匹配，彻底删除已取消。' } }
+        targets.push(found)
+      }
+      trashItems = trashItems.filter(item => !targets.includes(item))
+      return { status: 200, body: { ok: true, count: targets.length, purged: targets.map(item => ({ ...item, existed: item.exists })) } }
+    }
+    return commonGet(call, makeState(DIR_A)) ?? { status: 200, body: {} }
+  })
+  const shelfPatch = () => ({
+    open: true,
+    route: { name: 'shelf' },
+    book: null,
+    books: [...shelfBooks],
+    archivedCount: shelfBooks.filter(book => book.archived).length,
+    trashCount: trashItems.length,
+    state: null,
+    models: MODELS,
+    menuFor: null,
+    renaming: null,
+    confirm: null,
+    pending: {},
+    error: null,
+    notice: null,
+  })
+  const ShelfHost = () => h(debug.components.Shelf, { s: debug.store })
+  const inputBy = (tree, attr, value) => findAll(tree, node => node.type === 'input' && node.props?.[attr] === value)[0]
+  const cardOf = (tree, dir) => findAll(tree, node => node.type === 'article' && node.props?.['data-nf-book'] === dir)[0]
+  const mainOf = (tree, dir) => findAll(cardOf(tree, dir), node => node.type === 'button' && node.props?.className === 'nf-card-main')[0]
+  const batchbarOf = tree => findAll(tree, node => node.props?.['data-nf-action'] === 'shelf-batchbar')[0]
+  const enterBatch = async (runtime, count) => {
+    clickButton(findAction(runtime.tree, 'toggle-shelf-select')[0])
+    await settle(() => Boolean(batchbarOf(runtime.tree)) && textOf(batchbarOf(runtime.tree)).includes(`已选 0 / ${count} 本`), 1500)
+  }
+  const selectAllShelf = async (runtime, count) => {
+    clickButton(findAction(runtime.tree, 'shelf-select-all')[0])
+    await settle(() => textOf(batchbarOf(runtime.tree)).includes(`已选 ${count} / ${count} 本`), 1500)
+  }
+  resetStore(shelfPatch())
+  const rt = createRuntime(ShelfHost, {})
+  rt.render()
+  await settle()
+
+  check(
+    '书架批量：默认不显示批量栏与勾选框；进入批量模式后「⋯」让位给勾选框、卡片按钮改为选择',
+    findAction(rt.tree, 'toggle-shelf-select').length === 1 &&
+      textOf(findAction(rt.tree, 'toggle-shelf-select')[0]) === '批量管理' &&
+      !batchbarOf(rt.tree) &&
+      findAll(rt.tree, node => node.props?.['data-nf-more']).length === 2 &&
+      findAll(rt.tree, node => node.props?.['data-nf-select']).length === 0,
+    JSON.stringify({ toggle: textOf(findAction(rt.tree, 'toggle-shelf-select')[0]), more: findAll(rt.tree, node => node.props?.['data-nf-more']).length }),
+  )
+  await enterBatch(rt, 2)
+  check(
+    '书架批量：进入批量模式显示工具栏与每本勾选框，不再显示「⋯」菜单',
+    textOf(batchbarOf(rt.tree)).includes('已选 0 / 2 本') &&
+      textOf(findAction(rt.tree, 'toggle-shelf-select')[0]) === '退出批量' &&
+      findAll(rt.tree, node => node.props?.['data-nf-select'] === DIR_A).length === 1 &&
+      findAll(rt.tree, node => node.props?.['data-nf-select'] === DIR_B).length === 1 &&
+      findAll(rt.tree, node => node.props?.['data-nf-more']).length === 0 &&
+      mainOf(rt.tree, DIR_A)?.props?.['aria-label'] === '选择《甲书》' &&
+      mainOf(rt.tree, DIR_A)?.props?.['aria-pressed'] === 'false' &&
+      findAction(rt.tree, 'shelf-batch-delete')[0]?.props?.disabled === true,
+    JSON.stringify({ bar: textOf(batchbarOf(rt.tree)), label: mainOf(rt.tree, DIR_A)?.props?.['aria-label'] }),
+  )
+  clickButton(mainOf(rt.tree, DIR_A))
+  await settle(() => textOf(batchbarOf(rt.tree)).includes('已选 1 / 2 本'), 1500)
+  check(
+    '书架批量：批量模式下点卡片只勾选不打开书，选中卡片有高亮态且勾选框同步',
+    debug.store.route.name === 'shelf' &&
+      debug.store.book === null &&
+      textOf(batchbarOf(rt.tree)).includes('已选 1 / 2 本') &&
+      String(cardOf(rt.tree, DIR_A)?.props?.className).includes('selected') &&
+      !String(cardOf(rt.tree, DIR_B)?.props?.className).includes('selected') &&
+      inputBy(rt.tree, 'data-nf-select', DIR_A)?.props?.checked === true &&
+      inputBy(rt.tree, 'data-nf-select', DIR_B)?.props?.checked === false &&
+      mainOf(rt.tree, DIR_A)?.props?.['aria-pressed'] === 'true' &&
+      !calls.some(call => call.path === '/state'),
+    JSON.stringify({ route: debug.store.route, selected: inputBy(rt.tree, 'data-nf-select', DIR_A)?.props?.checked, calls: calls.map(call => call.path) }),
+  )
+  clickButton(findAction(rt.tree, 'shelf-select-all')[0])
+  await settle(() => textOf(batchbarOf(rt.tree)).includes('已选 2 / 2 本'), 1500)
+  const allSelectedNow =
+    inputBy(rt.tree, 'data-nf-select', DIR_A)?.props?.checked === true &&
+    inputBy(rt.tree, 'data-nf-select', DIR_B)?.props?.checked === true &&
+    findAction(rt.tree, 'shelf-select-all')[0]?.props?.disabled === true &&
+    findAction(rt.tree, 'shelf-batch-archive')[0]?.props?.disabled === false &&
+    findAction(rt.tree, 'shelf-batch-delete')[0]?.props?.disabled === false &&
+    findAction(rt.tree, 'shelf-batch-unarchive')[0]?.props?.disabled === true
+  clickButton(findAction(rt.tree, 'shelf-select-none')[0])
+  await settle(() => textOf(batchbarOf(rt.tree)).includes('已选 0 / 2 本'), 1500)
+  check(
+    '书架批量：全选 / 清空与按钮可用状态联动（未归档时只能归档，不能取消归档）',
+    allSelectedNow &&
+      inputBy(rt.tree, 'data-nf-select', DIR_A)?.props?.checked === false &&
+      findAction(rt.tree, 'shelf-batch-delete')[0]?.props?.disabled === true &&
+      findAction(rt.tree, 'shelf-batch-archive')[0]?.props?.disabled === true &&
+      findAction(rt.tree, 'shelf-select-none')[0]?.props?.disabled === true,
+    JSON.stringify({ allSelectedNow }),
+  )
+
+  await selectAllShelf(rt, 2)
+  clickButton(findAction(rt.tree, 'shelf-batch-archive')[0])
+  await settle(
+    () =>
+      calls.some(call => call.path === '/archive-batch') &&
+      shelfBooks.every(book => book.archived === true) &&
+      debug.store.books?.every(book => book.archived === true) &&
+      /已归档 2 本书/u.test(String(debug.store.notice ?? '')) &&
+      !batchbarOf(rt.tree),
+    2500,
+  )
+  rt.render()
+  const archiveCall = calls.filter(call => call.path === '/archive-batch').at(-1)
+  check(
+    '书架批量归档：POST /archive-batch（books 数组 + archived），刷新后退出批量模式并提示',
+    JSON.stringify(archiveCall?.body) === JSON.stringify({ books: [DIR_A, DIR_B], archived: true }) &&
+      debug.store.books.every(book => book.archived === true) &&
+      /已归档 2 本书，稿件没有删除/u.test(String(debug.store.notice ?? '')) &&
+      !debug.store.error &&
+      !batchbarOf(rt.tree) &&
+      findAll(rt.tree, node => node.props?.className === 'nf-card-flag').length === 2 &&
+      textOf(findAction(rt.tree, 'toggle-shelf-select')[0]) === '批量管理',
+    JSON.stringify({ body: archiveCall?.body, notice: debug.store.notice, flags: findAll(rt.tree, node => node.props?.className === 'nf-card-flag').length }),
+  )
+
+  await enterBatch(rt, 2)
+  await selectAllShelf(rt, 2)
+  const unarchiveReady = findAction(rt.tree, 'shelf-batch-unarchive')[0]?.props?.disabled === false
+  clickButton(findAction(rt.tree, 'shelf-batch-unarchive')[0])
+  await settle(
+    () =>
+      calls.filter(call => call.path === '/archive-batch').length === 2 &&
+      shelfBooks.every(book => book.archived === false) &&
+      debug.store.books?.every(book => book.archived === false) &&
+      /已取消归档 2 本书/u.test(String(debug.store.notice ?? '')) &&
+      !batchbarOf(rt.tree),
+    2500,
+  )
+  rt.render()
+  const unarchiveCall = calls.filter(call => call.path === '/archive-batch').at(-1)
+  check(
+    '书架批量取消归档：已归档的书可选「取消归档」，POST 带 archived=false 并同步卡片徽标',
+    unarchiveReady &&
+      JSON.stringify(unarchiveCall?.body) === JSON.stringify({ books: [DIR_A, DIR_B], archived: false }) &&
+      debug.store.books.every(book => book.archived === false) &&
+      /已取消归档 2 本书/u.test(String(debug.store.notice ?? '')) &&
+      findAll(rt.tree, node => node.props?.className === 'nf-card-flag').length === 0,
+    JSON.stringify({ ready: unarchiveReady, body: unarchiveCall?.body, notice: debug.store.notice }),
+  )
+
+  // 运行中的书：整批操作先禁用；只选非运行中的书时恢复可用
+  shelfBooks = [makeBook(), makeBook({ dir: DIR_B, title: '乙书', running: true, runningJob: { id: 'j1', label: '自动连载', text: '写第 2 章' } })]
+  resetStore(shelfPatch())
+  const rtRun = createRuntime(ShelfHost, {})
+  rtRun.render()
+  await settle()
+  await enterBatch(rtRun, 2)
+  await selectAllShelf(rtRun, 2)
+  const blockedButtons =
+    findAction(rtRun.tree, 'shelf-batch-delete')[0]?.props?.disabled === true &&
+    findAction(rtRun.tree, 'shelf-batch-archive')[0]?.props?.disabled === true &&
+    String(findAction(rtRun.tree, 'shelf-batch-delete')[0]?.props?.title).includes('先停下')
+  inputBy(rtRun.tree, 'data-nf-select', DIR_B)?.props?.onChange({})
+  await settle(() => textOf(batchbarOf(rtRun.tree)).includes('已选 1 / 2 本'), 1500)
+  check(
+    '书架批量：所选含运行中任务时禁用归档/删除并说明原因；只选其余书后按钮恢复',
+    blockedButtons &&
+      textOf(batchbarOf(rtRun.tree)).includes('已选 1 / 2 本') &&
+      findAction(rtRun.tree, 'shelf-batch-delete')[0]?.props?.disabled === false &&
+      findAction(rtRun.tree, 'shelf-batch-delete')[0]?.props?.onClick,
+    JSON.stringify({ blockedButtons }),
+  )
+  rtRun.unmount()
+
+  // 批量删除：确认 → 移入回收站 → 从回收站批量恢复
+  shelfBooks = [makeBook(), makeBook({ dir: DIR_B, title: '乙书', words: 5000, finalized: 0 })]
+  trashItems = []
+  resetStore(shelfPatch())
+  const rt2 = createRuntime(ShelfHost, {})
+  rt2.render()
+  await settle()
+  await enterBatch(rt2, 2)
+  await selectAllShelf(rt2, 2)
+  clickButton(findAction(rt2.tree, 'shelf-batch-delete')[0])
+  rt2.render()
+  await settle(() => Boolean(debug.store.confirm))
+  const batchConfirm = debug.store.confirm
+  check(
+    '书架批量删除：先弹确认框列出书名与数量，说明可恢复；确认前不发删除请求',
+    batchConfirm?.title === '删除选中的 2 本书？' &&
+      batchConfirm?.ok === '移入回收站' &&
+      batchConfirm?.danger === true &&
+      String(batchConfirm?.message).includes('《甲书》') &&
+      String(batchConfirm?.message).includes('《乙书》') &&
+      String(batchConfirm?.message).includes('回收站') &&
+      !calls.some(call => call.path === '/book/delete-batch'),
+    JSON.stringify({ confirm: batchConfirm }),
+  )
+  batchConfirm?.onOk()
+  await settle(
+    () =>
+      calls.some(call => call.path === '/book/delete-batch') &&
+      shelfBooks.length === 0 &&
+      debug.store.books?.length === 0 &&
+      debug.store.trashCount === 2 &&
+      /已把 2 本书移入回收站/u.test(String(debug.store.notice ?? '')),
+    2500,
+  )
+  debug.store.confirm = null
+  rt2.render()
+  const batchDeleteCall = calls.filter(call => call.path === '/book/delete-batch').at(-1)
+  check(
+    '书架批量删除：POST /book/delete-batch 逐本带书名确认，卡片清空、回收站角标 +2、退出批量模式',
+    JSON.stringify(batchDeleteCall?.body) === JSON.stringify({ books: [{ book: DIR_A, confirmTitle: '甲书' }, { book: DIR_B, confirmTitle: '乙书' }] }) &&
+      shelfBooks.length === 0 &&
+      debug.store.books.length === 0 &&
+      debug.store.trashCount === 2 &&
+      /已把 2 本书移入回收站/u.test(String(debug.store.notice ?? '')) &&
+      !debug.store.error &&
+      !batchbarOf(rt2.tree) &&
+      textOf(findAction(rt2.tree, 'open-trash')[0]).includes('回收站（2）') &&
+      findAll(rt2.tree, node => node.type === 'article').length === 0,
+    JSON.stringify({ body: batchDeleteCall?.body, trashCount: debug.store.trashCount, notice: debug.store.notice, bar: Boolean(batchbarOf(rt2.tree)) }),
+  )
+
+  // 回收站批量恢复
+  const ids1 = trashItems.map(item => item.id)
+  clickButton(findAction(rt2.tree, 'open-trash')[0])
+  await settle(() => Boolean(inputBy(rt2.tree, 'data-nf-action', 'trash-select-all')) && textOf(rt2.tree).includes('已选 0') === false && textOf(rt2.tree).includes('共 2 本'), 2500)
+  inputBy(rt2.tree, 'data-nf-action', 'trash-select-all')?.props?.onChange({})
+  await settle(() => textOf(rt2.tree).includes('已选 2 本'), 1500)
+  const trashCheckboxes = findAll(rt2.tree, node => node.type === 'input' && String(node.props?.['data-nf-trash-select'] ?? '').length > 0)
+  const restoreSelectedButton = findAction(rt2.tree, 'trash-restore-selected')[0]
+  const purgeSelectedButton = findAction(rt2.tree, 'trash-purge-selected')[0]
+  clickButton(restoreSelectedButton)
+  await settle(
+    () =>
+      calls.some(call => call.path === '/book/trash/restore-batch') &&
+      trashItems.length === 0 &&
+      debug.store.books?.length === 2 &&
+      debug.store.trashCount === 0 &&
+      /已恢复 2 本书/u.test(String(debug.store.notice ?? '')) &&
+      textOf(rt2.tree).includes('回收站是空的'),
+    2500,
+  )
+  rt2.render()
+  const restoreBatchCall = calls.filter(call => call.path === '/book/trash/restore-batch').at(-1)
+  check(
+    '回收站批量恢复：全选后 POST /book/trash/restore-batch 带全部 ids；书回书架、回收站空态、角标清零',
+    ids1.length === 2 &&
+      trashCheckboxes.length === 2 &&
+      trashCheckboxes.every(node => node.props?.checked === true) &&
+      purgeSelectedButton?.props?.disabled === false &&
+      JSON.stringify(restoreBatchCall?.body) === JSON.stringify({ ids: ids1 }) &&
+      debug.store.books.length === 2 &&
+      debug.store.trashCount === 0 &&
+      /已恢复 2 本书/u.test(String(debug.store.notice ?? '')) &&
+      textOf(rt2.tree).includes('回收站是空的'),
+    JSON.stringify({ ids1, body: restoreBatchCall?.body, books: debug.store.books?.map(book => book.title), notice: debug.store.notice }),
+  )
+
+  // 再次批量删除 → 回收站批量彻底删除
+  clickButton(findByTextOrNull(rt2.tree, '关闭'))
+  await settle(() => !textOf(rt2.tree).includes('书架回收站'))
+  await enterBatch(rt2, 2)
+  await selectAllShelf(rt2, 2)
+  clickButton(findAction(rt2.tree, 'shelf-batch-delete')[0])
+  rt2.render()
+  await settle(() => Boolean(debug.store.confirm))
+  debug.store.confirm?.onOk()
+  await settle(() => shelfBooks.length === 0 && debug.store.books?.length === 0 && debug.store.trashCount === 2 && calls.filter(call => call.path === '/book/delete-batch').length === 2, 2500)
+  debug.store.confirm = null
+  rt2.render()
+  const ids2 = trashItems.map(item => item.id)
+  clickButton(findAction(rt2.tree, 'open-trash')[0])
+  await settle(() => Boolean(inputBy(rt2.tree, 'data-nf-action', 'trash-select-all')) && textOf(rt2.tree).includes('共 2 本'), 2500)
+  inputBy(rt2.tree, 'data-nf-action', 'trash-select-all')?.props?.onChange({})
+  await settle(() => textOf(rt2.tree).includes('已选 2 本'), 1500)
+  clickButton(findAction(rt2.tree, 'trash-purge-selected')[0])
+  rt2.render()
+  await settle(() => Boolean(debug.store.confirm))
+  const batchPurgeConfirm = debug.store.confirm
+  check(
+    '回收站批量彻底删除：先弹不可撤销的确认框，确认前不发 purge-batch 请求',
+    batchPurgeConfirm?.title === '彻底删除选中的 2 条记录？' &&
+      batchPurgeConfirm?.ok === '彻底删除' &&
+      batchPurgeConfirm?.danger === true &&
+      String(batchPurgeConfirm?.message).includes('2 本书的整个目录') &&
+      String(batchPurgeConfirm?.message).includes('不可撤销') &&
+      !calls.some(call => call.path === '/book/trash/purge-batch'),
+    JSON.stringify({ confirm: batchPurgeConfirm }),
+  )
+  batchPurgeConfirm?.onOk()
+  await settle(
+    () =>
+      calls.some(call => call.path === '/book/trash/purge-batch') &&
+      trashItems.length === 0 &&
+      debug.store.trashCount === 0 &&
+      /已彻底删除 2 条回收站记录/u.test(String(debug.store.notice ?? '')) &&
+      textOf(rt2.tree).includes('回收站是空的'),
+    2500,
+  )
+  debug.store.confirm = null
+  rt2.render()
+  const purgeBatchCall = calls.filter(call => call.path === '/book/trash/purge-batch').at(-1)
+  check(
+    '回收站批量彻底删除：POST /book/trash/purge-batch 逐条带 confirmTitle，回收站清空并保持空态',
+    ids2.length === 2 &&
+      JSON.stringify(purgeBatchCall?.body) === JSON.stringify({ items: [{ id: ids2[0], confirmTitle: '甲书' }, { id: ids2[1], confirmTitle: '乙书' }] }) &&
+      trashItems.length === 0 &&
+      debug.store.trashCount === 0 &&
+      /已彻底删除 2 条回收站记录/u.test(String(debug.store.notice ?? '')) &&
+      textOf(rt2.tree).includes('回收站是空的') &&
+      !debug.store.error,
+    JSON.stringify({ ids2, body: purgeBatchCall?.body, notice: debug.store.notice }),
+  )
+
+  // 失踪目录的残留记录：全选后禁用恢复所选，但可批量清除记录
+  trashItems = [{ id: 'ghost1', title: '失踪之书', originalDir: 'T:\\测试\\失踪之书', deletedAt, exists: false }]
+  clickButton(findByTextOrNull(rt2.tree, '关闭'))
+  await settle(() => !textOf(rt2.tree).includes('书架回收站'))
+  clickButton(findAction(rt2.tree, 'open-trash')[0])
+  await settle(() => Boolean(inputBy(rt2.tree, 'data-nf-action', 'trash-select-all')) && textOf(rt2.tree).includes('共 1 本'), 2500)
+  inputBy(rt2.tree, 'data-nf-action', 'trash-select-all')?.props?.onChange({})
+  await settle(() => textOf(rt2.tree).includes('已选 1 本'), 1500)
+  const ghostRestoreBtn = findAction(rt2.tree, 'trash-restore-selected')[0]
+  const ghostPurgeBtn = findAction(rt2.tree, 'trash-purge-selected')[0]
+  const ghostUi =
+    ghostRestoreBtn?.props?.disabled === true &&
+    String(ghostRestoreBtn?.props?.title).includes('不能恢复') &&
+    ghostPurgeBtn?.props?.disabled === false &&
+    textOf(ghostPurgeBtn) === '清除所选记录'
+  clickButton(ghostPurgeBtn)
+  rt2.render()
+  await settle(() => Boolean(debug.store.confirm))
+  const ghostConfirm = debug.store.confirm
+  const ghostConfirmOk =
+    ghostConfirm?.title === '清除选中的 1 条记录？' &&
+    ghostConfirm?.ok === '清除记录' &&
+    String(ghostConfirm?.message).includes('只清除回收站记录')
+  ghostConfirm?.onOk()
+  await settle(
+    () =>
+      calls.some(call => call.path === '/book/trash/purge-batch') &&
+      trashItems.length === 0 &&
+      debug.store.trashCount === 0 &&
+      /已清除 1 条残留回收站记录/u.test(String(debug.store.notice ?? '')),
+    2500,
+  )
+  debug.store.confirm = null
+  rt2.render()
+  const ghostPurgeCall = calls.filter(call => call.path === '/book/trash/purge-batch').at(-1)
+  check(
+    '回收站批量清除残留记录：禁用恢复所选、按钮与确认改用「清除记录」语义，POST 带原书名',
+    ghostUi &&
+      ghostConfirmOk &&
+      JSON.stringify(ghostPurgeCall?.body) === JSON.stringify({ items: [{ id: 'ghost1', confirmTitle: '失踪之书' }] }) &&
+      /已清除 1 条残留回收站记录/u.test(String(debug.store.notice ?? '')) &&
+      textOf(rt2.tree).includes('回收站是空的'),
+    JSON.stringify({ ghostUi, ghostConfirmOk, body: ghostPurgeCall?.body, notice: debug.store.notice }),
+  )
+  rt2.unmount()
+}
+
+function findByTextOrNull(tree, label) {
+  return findButtonByText(tree, label)[0]
+}
+
 /* ------------------------------------------------------------ 运行 */
 
 check('模块可加载并暴露调试钩子', typeof mod?.apply === 'function' && Boolean(debug?.store))
@@ -2488,6 +2933,7 @@ for (const [name, fn] of [
   ['15 实时正文输出面板', testLiveOutput],
   ['16 推荐/自定义字数配置 UI 数据流', testLengthConfigUi],
   ['17 书架删除/回收站/卡片结构', testShelfManagementUi],
+  ['18 书架批量操作 UI 数据流', testShelfBatchUi],
 ]) {
   try {
     await fn()
