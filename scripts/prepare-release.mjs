@@ -76,12 +76,12 @@ await replaceInFile('client/client.js', [["id: 'dsh-novel-forge'", `id: '${repoN
 await replaceInFile('index.js', [['dsh-novel-forge', repoName]])
 await replaceInFile('README.md', [
   ...(owner ? [['__GITHUB_OWNER__', owner]] : []),
-  ['当前版本：`0.74.3`', '当前版本：`0.74.3`'],
 ])
 
 const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+const version = String(pkg.version ?? '').trim()
+if (!version) throw new Error('package.json 缺少 version')
 pkg.name = repoName
-pkg.version = '0.74.3'
 delete pkg.private
 pkg.license = 'MIT'
 pkg.author = '墨阁 · 小说工坊 contributors'
@@ -142,7 +142,7 @@ const walk = async dir => {
 await walk(out)
 
 console.log(`已生成发布暂存目录：${out}`)
-console.log(`包名：${repoName} · 版本：0.74.3 · 许可证：MIT`)
+console.log(`包名：${repoName} · 版本：${version} · 许可证：MIT`)
 console.log(owner ? `GitHub：https://github.com/${owner}/${repoName}` : '未传 --github-owner：README 与 package.json 尚未写入 GitHub 地址（发布前补）')
 if (leftovers.length > 0) console.log(`需人工检查的本地路径引用：${leftovers.join(', ')}`)
 console.log('下一步：先读 release/PUBLISHING.md；不要直接发布暂存目录里的未替换占位符。')
