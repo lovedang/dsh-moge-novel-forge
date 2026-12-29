@@ -10,7 +10,7 @@ import { mkdtemp, mkdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { scaffoldBook } from '../lib/book.js'
-import { bookTrashDir, listBookTrash, moveBookToTrash, purgeBookFromTrash, restoreBookFromTrash } from '../lib/book-trash.js'
+import { bookTrashDir, listBookTrash, moveBookToTrash, purgeBookFromTrash, purgeBooksFromTrash, restoreBookFromTrash, restoreBooksFromTrash } from '../lib/book-trash.js'
 import { loadRecent, rememberRecent, forgetRecent } from '../lib/recent.js'
 import { Forge } from '../lib/pipeline.js'
 
@@ -103,6 +103,50 @@ try {
     '目录已不在磁盘的条目：列出 exists=false，仍可按书名清除残留记录',
     ghostListed.count === 1 && ghostListed.items[0].exists === false && ghostPurged.existed === false && (await listBookTrash(root)).count === 0,
     JSON.stringify({ listed: ghostListed.items, purged: ghostPurged.existed }),
+  )
+
+  // batch restore / purge：任意一本不满足条件时整批不动
+  const dirD = await make('book-d', '甲书')
+  const dirC = await make('book-c', '丙书')
+  const batchA = await moveBookToTrash({ root, dir: dirD, title: '甲书' })
+  const batchC = await moveBookToTrash({ root, dir: dirC, title: '丙书' })
+  await mkdir(dirC, { recursive: true })
+  await writeFile(join(dirC, 'blocker.txt'), '原目录被占用')
+  const conflictBatch = await rejectsWith(restoreBooksFromTrash(root, [batchA.id, batchC.id]), /原目录已经有内容/u)
+  const afterConflict = await listBookTrash(root)
+  check(
+    '批量恢复：其中一本原目录被占用时整批拒绝，一本都不搬回',
+    conflictBatch &&
+      afterConflict.count === 2 &&
+      (await exists(join(bookTrashDir(root), batchA.id, 'book.toml'))) &&
+      (await exists(join(bookTrashDir(root), batchC.id, 'book.toml'))) &&
+      !(await exists(join(dirD, 'book.toml'))) &&
+      (await exists(join(dirC, 'blocker.txt'))),
+    JSON.stringify({ ids: [batchA.id, batchC.id], listed: afterConflict.items.map(item => item.id) }),
+  )
+  await rm(dirC, { recursive: true, force: true })
+  const restoredBatch = await restoreBooksFromTrash(root, [batchA.id, batchC.id])
+  check(
+    '批量恢复：两本一起回到原目录，回收站清空',
+    restoredBatch.length === 2 && (await exists(join(dirD, 'book.toml'))) && (await exists(join(dirC, 'book.toml'))) && (await listBookTrash(root)).count === 0,
+    JSON.stringify({ restored: restoredBatch.map(item => item.id) }),
+  )
+
+  const purgeA = await moveBookToTrash({ root, dir: dirD, title: '甲书' })
+  const purgeC = await moveBookToTrash({ root, dir: dirC, title: '丙书' })
+  const unwantedBatchPurge = await rejectsWith(
+    purgeBooksFromTrash(root, [{ id: purgeA.id, confirmTitle: '甲书' }, { id: purgeC.id, confirmTitle: '错书名' }]),
+    /书名不匹配/u,
+  )
+  check(
+    '批量彻底删除：任一书名不匹配时整批拒绝，两个目录与索引都保留',
+    unwantedBatchPurge && (await listBookTrash(root)).count === 2 && (await exists(join(bookTrashDir(root), purgeA.id, 'book.toml'))) && (await exists(join(bookTrashDir(root), purgeC.id, 'book.toml'))),
+  )
+  const purgedBatch = await purgeBooksFromTrash(root, [{ id: purgeA.id, confirmTitle: '甲书' }, { id: purgeC.id, confirmTitle: '丙书' }])
+  check(
+    '批量彻底删除：书名全部匹配后目录与索引一起清掉',
+    purgedBatch.length === 2 && purgedBatch.every(item => item.existed === true) && !(await exists(join(bookTrashDir(root), purgeA.id))) && !(await exists(join(bookTrashDir(root), purgeC.id))) && (await listBookTrash(root)).count === 0,
+    JSON.stringify({ purged: purgedBatch.map(item => item.id) }),
   )
 
   // list empty on missing root should not create files
