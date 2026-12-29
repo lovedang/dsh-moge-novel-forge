@@ -577,7 +577,7 @@ window.__ModuleLoader__.load({
 
     async function refreshBooks(all = store.showArchived) {
       const data = await api(`/books${all ? '?all=1' : ''}`)
-      set({ books: data.books ?? [], archivedCount: data.archived ?? 0 })
+      set({ books: data.books ?? [], archivedCount: data.archived ?? 0, trashCount: Number(data.trashCount) || 0 })
     }
 
     /** 服务端已无活动任务，本地却还留着 running 的旧 job：该清掉，别锁死下一步。 */
@@ -1676,15 +1676,20 @@ window.__ModuleLoader__.load({
   background:var(--dsw-alias-bg-overlay,#fafafa);}
 
 /* 书架 */
-.nf-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:18px;max-width:1180px;}
-.nf-card{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;text-align:left;
-  padding:16px;border-radius:12px;border:1px solid var(--nf-line);background:var(--dsw-alias-bg-layer-1,#fff);
-  cursor:pointer;font:inherit;color:inherit;transition:border-color .12s,transform .12s;}
+  .nf-shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,272px),1fr));gap:16px;max-width:1180px;}
+  .nf-card{display:block;position:relative;padding:16px;border-radius:12px;border:1px solid var(--nf-line);
+    background:var(--dsw-alias-bg-layer-1,#fff);transition:border-color .12s,transform .12s;}
+  .nf-card-main{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start;width:100%;
+    padding:0;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;}
+  .nf-card-main:focus-visible{outline:2px solid var(--nf-ink);outline-offset:3px;}
+  .nf-card-body{display:block;min-width:0;}
+  .nf-card.menu-open{z-index:30;}
 .nf-card:hover{border-color:var(--nf-ink-soft);transform:translateY(-1px);}
 .nf-spine{width:44px;height:60px;border-radius:5px;display:flex;align-items:center;justify-content:center;
   background:color-mix(in srgb,var(--nf-ink) 14%,transparent);color:var(--nf-ink);
   font-size:18px;font-weight:650;border:1px solid var(--nf-ink-soft);}
-.nf-card-title{font-size:14.5px;font-weight:600;margin:0 0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .nf-card-title{display:flex;align-items:center;gap:6px;min-width:0;padding-right:30px;font-size:14.5px;font-weight:600;margin:0 0 4px;}
+  .nf-card-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .nf-card-meta{font-size:11.5px;color:var(--dsw-alias-label-secondary,#6b6b70);margin-bottom:10px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .nf-card-path{font-size:10.5px;color:var(--dsw-alias-label-secondary,#6b6b70);opacity:.8;margin:-4px 0 8px;
@@ -1703,23 +1708,25 @@ window.__ModuleLoader__.load({
 .nf-form .full{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;}
 
 /* 书架头 / 卡片菜单 / 重命名 */
-.nf-shelf-head{display:flex;align-items:center;gap:14px;margin-bottom:16px;max-width:1180px;}
-.nf-shelf-title{font-size:13px;font-weight:600;letter-spacing:.02em;}
+  .nf-shelf-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-bottom:16px;max-width:1180px;}
+  .nf-shelf-title{font-size:13px;font-weight:600;letter-spacing:.02em;white-space:nowrap;}
 .nf-shelf-head .nf-sec-link{margin-left:4px;}
-.nf-card{position:relative;}
-.nf-card-more{position:absolute;top:10px;right:10px;width:24px;height:24px;padding:0;line-height:1;
-  border:1px solid var(--nf-line);border-radius:6px;background:transparent;font-size:14px;cursor:pointer;
-  color:var(--dsw-alias-label-secondary,#6b6b70);}
-.nf-card-more:hover{background:var(--nf-soft);color:var(--dsw-alias-label-primary,#111);}
-.nf-card-flag{position:absolute;left:12px;bottom:9px;font-size:10px;padding:0 6px;border-radius:999px;
-  border:1px solid var(--nf-line);color:var(--dsw-alias-label-secondary,#6b6b70);}
-.nf-menu{position:absolute;top:calc(100% + 4px);right:6px;z-index:8;display:flex;flex-direction:column;min-width:150px;
+  .nf-card-more{position:absolute;top:10px;right:10px;width:24px;height:24px;padding:0;line-height:1;
+    display:flex;align-items:center;justify-content:center;z-index:2;border:1px solid var(--nf-line);border-radius:6px;
+    background:var(--dsw-alias-bg-layer-1,#fff);font-size:15px;cursor:pointer;
+    color:var(--dsw-alias-label-secondary,#6b6b70);}
+  .nf-card-more:hover{background:var(--nf-soft);color:var(--dsw-alias-label-primary,#111);}
+  .nf-card-flag{display:inline-flex;align-items:center;flex:none;white-space:nowrap;font-size:10px;padding:0 6px;border-radius:999px;
+    border:1px solid var(--nf-line);color:var(--dsw-alias-label-secondary,#6b6b70);}
+  .nf-menu{position:absolute;top:calc(100% + 4px);right:6px;z-index:32;display:flex;flex-direction:column;min-width:150px;
   padding:4px;border-radius:9px;border:1px solid var(--nf-line);background:var(--dsw-alias-bg-layer-1,#fff);
   box-shadow:0 16px 34px rgba(0,0,0,.26);}
 .nf-menu-item{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:12.5px;
   padding:7px 10px;border-radius:6px;color:var(--dsw-alias-label-primary,#111);cursor:pointer;white-space:nowrap;}
-.nf-menu-item:hover{background:var(--nf-soft);}
-.nf-menu-item small{display:block;margin-top:2px;font-size:11px;font-weight:400;color:var(--dsw-alias-label-secondary,#6b6b70);}
+  .nf-menu-item:hover{background:var(--nf-soft);}
+  .nf-menu-item.danger{color:var(--dsw-alias-state-danger-primary,#b3261e);}
+  .nf-menu-item:disabled{opacity:.55;cursor:not-allowed;}
+  .nf-menu-item small{display:block;margin-top:2px;font-size:11px;font-weight:400;color:var(--dsw-alias-label-secondary,#6b6b70);}
 .nf-menu-wrap{position:relative;display:inline-flex;}
 .nf-dialog-mask{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.3);}
 .nf-dialog{width:min(420px,90vw);padding:18px;border-radius:12px;border:1px solid var(--nf-line);
@@ -1727,7 +1734,20 @@ window.__ModuleLoader__.load({
 .nf-dialog h3{margin:0 0 12px;font-size:14px;}
 .nf-dialog input{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:8px 10px;border-radius:8px;
   border:1px solid var(--nf-line);background:var(--dsw-alias-bg-layer-1,#fff);color:inherit;}
-.nf-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+  .nf-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;}
+  .nf-trash-dialog{width:min(620px,94vw);max-height:min(82vh,760px);display:flex;flex-direction:column;overflow:hidden;}
+  .nf-trash-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px;}
+  .nf-trash-head h3{margin:0;}
+  .nf-trash-list{display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0;padding-right:2px;margin-top:4px;}
+  .nf-trash-item{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--nf-line);
+    border-radius:10px;background:var(--dsw-alias-bg-layer-1,#fff);}
+  .nf-trash-info{min-width:0;flex:1;}
+  .nf-trash-info b{display:block;font-size:13.5px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .nf-trash-path{font-size:11.5px;line-height:1.6;color:var(--dsw-alias-label-secondary,#6b6b70);word-break:break-all;margin-top:2px;}
+  .nf-trash-meta{font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary,#6b6b70);margin-top:2px;}
+  .nf-trash-actions{display:flex;gap:6px;flex:none;align-items:center;padding-top:2px;}
+  .nf-trash-empty{padding:22px 12px;text-align:center;font-size:12.5px;color:var(--dsw-alias-label-secondary,#6b6b70);
+    border:1px dashed var(--nf-line);border-radius:10px;}
 
 /* 模型试跑 */
 .nf-hint{font-size:11.5px;line-height:1.65;color:var(--dsw-alias-label-secondary,#6b6b70);margin-bottom:10px;}
@@ -2222,7 +2242,7 @@ window.__ModuleLoader__.load({
 .nf-extbar .nf-btn{height:28px;font-size:12px;flex:none;}
 .nf-gates{margin-top:12px;padding-top:6px;border-top:1px solid var(--nf-line);}
 .nf-card-stage{font-size:10.5px;padding:1px 7px;border-radius:999px;border:1px solid var(--nf-ink-soft);color:var(--nf-ink);
-  margin-left:8px;vertical-align:1px;white-space:nowrap;font-weight:500;}
+  flex:none;margin-left:0;white-space:nowrap;font-weight:500;}
 .nf-card-next{font-size:11.5px;line-height:1.55;color:var(--dsw-alias-label-secondary,#6b6b70);margin-bottom:10px;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em;}
 
@@ -3354,6 +3374,11 @@ function useBookFreshness(revision, onFresh) {
       const [openDir, setOpenDir] = React.useState('')
       const [openBusy, setOpenBusy] = React.useState(false)
       const [openError, setOpenError] = React.useState('')
+      const [trashOpen, setTrashOpen] = React.useState(false)
+      const [trashItems, setTrashItems] = React.useState([])
+      const [trashLoading, setTrashLoading] = React.useState(false)
+      const [trashBusy, setTrashBusy] = React.useState('')
+      const [trashError, setTrashError] = React.useState('')
       const books = s.books ?? []
       // 同名书（尤其是「打开已有书」之后）在卡片上要能区分：只有撞名时才显示目录尾巴。
       const titleKey = book => (book.titlePending ? '（待起名）' : book.title || '未命名')
@@ -3361,6 +3386,60 @@ function useBookFreshness(revision, onFresh) {
       for (const item of books) titleCount.set(titleKey(item), (titleCount.get(titleKey(item)) ?? 0) + 1)
       const menuBook = books.find(item => item.dir === s.menuFor) ?? null
       const renameBook = books.find(item => item.dir === s.renaming) ?? null
+      const loadTrash = async () => {
+        setTrashLoading(true)
+        setTrashError('')
+        try {
+          const data = await api('/book/trash')
+          setTrashItems(Array.isArray(data?.items) ? data.items : [])
+        } catch (error) {
+          setTrashError(messageOf(error))
+        } finally {
+          setTrashLoading(false)
+        }
+      }
+      const openTrash = () => {
+        setTrashOpen(true)
+        void loadTrash()
+      }
+      const restoreTrashBook = async item => {
+        if (trashBusy) return
+        setTrashBusy(`restore:${item.id}`)
+        setTrashError('')
+        try {
+          await post('/book/trash/restore', { id: item.id })
+          await loadTrash()
+          await refreshBooks()
+          set({ notice: `已恢复《${item.title || '未命名'}》到书架。`, error: null })
+        } catch (error) {
+          setTrashError(messageOf(error))
+        } finally {
+          setTrashBusy('')
+        }
+      }
+      const purgeTrashBook = item => {
+        if (trashBusy) return
+        ask({
+          title: '彻底删除这本书？',
+          message: `《${item.title || '未命名'}》的整个目录会从回收站永久删除，书稿、设定、审校与账本都无法恢复。此操作不可撤销。`,
+          ok: '彻底删除',
+          danger: true,
+          onOk: async () => {
+            setTrashBusy(`purge:${item.id}`)
+            setTrashError('')
+            try {
+              await post('/book/trash/purge', { id: item.id, confirmTitle: item.title || '' })
+              await loadTrash()
+              await refreshBooks()
+              set({ notice: `已彻底删除《${item.title || '未命名'}》。`, error: null })
+            } catch (error) {
+              setTrashError(messageOf(error))
+            } finally {
+              setTrashBusy('')
+            }
+          },
+        })
+      }
       const submitOpen = async () => {
         const dir = openDir.trim()
         if (openBusy) return
@@ -3400,6 +3479,17 @@ function useBookFreshness(revision, onFresh) {
               },
             },
             s.showArchived ? '隐藏已归档' : s.archivedCount > 0 ? `显示已归档（${s.archivedCount}）` : '显示已归档',
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'nf-sec-link',
+              'data-nf-action': 'open-trash',
+              title: '回收站：可恢复或彻底删除的书',
+              onClick: openTrash,
+            },
+            `回收站${Number(s.trashCount) > 0 ? `（${Number(s.trashCount)}）` : ''}`,
           ),
           h(
             'button',
@@ -3522,6 +3612,17 @@ function useBookFreshness(revision, onFresh) {
 
         // 卡片菜单做成卡片内的浮层：不盖顶栏，出口始终可见
         renameBook ? h(RenameDialog, { book: renameBook }) : null,
+        trashOpen
+          ? h(BookTrashDialog, {
+              items: trashItems,
+              loading: trashLoading,
+              error: trashError,
+              busy: trashBusy,
+              onClose: () => !trashBusy && setTrashOpen(false),
+              onRestore: item => void restoreTrashBook(item),
+              onPurge: purgeTrashBook,
+            })
+          : null,
 
         s.error ? h('div', { className: 'nf-err' }, s.error) : null,
       )
@@ -3603,65 +3704,152 @@ function useBookFreshness(revision, onFresh) {
       )
     }
 
+    /** 回收站时间：固定 YYYY-MM-DD HH:mm，避免不同 locale 下提示/测试漂移。 */
+    function formatTrashTime(ms) {
+      const date = new Date(Number(ms) || 0)
+      if (Number.isNaN(date.getTime())) return '未知时间'
+      const pad = value => String(value).padStart(2, '0')
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+    }
+
+    /** 书架回收站：整本书移走后可恢复 / 彻底删除；所有操作都先经过后端校验。 */
+    function BookTrashDialog({ items, loading, error, busy, onClose, onRestore, onPurge }) {
+      return h(
+        'div',
+        { className: 'nf-dialog-mask', 'data-nf-action': 'book-trash-dialog', onClick: () => !busy && onClose() },
+        h(
+          'div',
+          {
+            className: 'nf-dialog nf-trash-dialog',
+            role: 'dialog',
+            'aria-modal': 'true',
+            'aria-labelledby': 'nf-trash-title',
+            onClick: event => event.stopPropagation(),
+          },
+          h(
+            'div',
+            { className: 'nf-trash-head' },
+            h('h3', { id: 'nf-trash-title' }, '书架回收站'),
+            h('button', { type: 'button', className: 'nf-sec-link', disabled: Boolean(busy), onClick: onClose }, '关闭'),
+          ),
+          h('div', { className: 'nf-hint', style: { margin: '0 0 10px' } }, '移入回收站的书不在书架上显示，整本目录仍在本地；可以恢复到原路径，或彻底删除。'),
+          loading
+            ? h('div', { className: 'nf-trash-empty' }, '正在读取回收站…')
+            : error && items.length === 0
+              ? h('div', { className: 'nf-err', role: 'alert' }, error)
+              : items.length === 0
+                ? h('div', { className: 'nf-trash-empty' }, '回收站是空的。删除的书会先放在这里，可恢复或彻底删除。')
+                : h(
+                    'div',
+                    { className: 'nf-trash-list' },
+                    items.map(item =>
+                      h(
+                        'div',
+                        { key: item.id, className: 'nf-trash-item', 'data-nf-trash': item.id },
+                        h(
+                          'div',
+                          { className: 'nf-trash-info' },
+                          h('b', null, item.title || '未命名'),
+                          h('div', { className: 'nf-trash-path', title: item.originalDir }, item.originalDir),
+                          h('div', { className: 'nf-trash-meta' }, `删除于 ${formatTrashTime(item.deletedAt)}${item.exists ? '' : ' · 目录已不在磁盘'}`),
+                        ),
+                        h(
+                          'div',
+                          { className: 'nf-trash-actions' },
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'nf-btn primary',
+                              style: { flex: 'none', height: 30, padding: '0 12px', fontSize: 11.5 },
+                              'data-nf-action': `trash-restore:${item.id}`,
+                              disabled: Boolean(busy) || !item.exists,
+                              onClick: () => onRestore(item),
+                            },
+                            busy === `restore:${item.id}` ? '恢复中…' : '恢复',
+                          ),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'nf-btn',
+                              style: { flex: 'none', height: 30, padding: '0 10px', fontSize: 11.5, color: 'var(--dsw-alias-state-danger-primary,#b3261e)' },
+                              'data-nf-action': `trash-purge:${item.id}`,
+                              disabled: Boolean(busy) || !item.exists,
+                              onClick: () => onPurge(item),
+                            },
+                            busy === `purge:${item.id}` ? '删除中…' : '彻底删除',
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+          error && items.length > 0 ? h('div', { className: 'nf-err', role: 'alert', style: { marginTop: 8, marginBottom: 0 } }, error) : null,
+        ),
+      )
+    }
+
     function ShelfCard({ book, duplicateTitle = false, menuOpen, onOpen, onMenu }) {
       const total = book.totalChapters ?? book.chapters ?? 0
       const pct = total > 0 ? Math.min(100, Math.round((book.finalized / total) * 100)) : book.targetWords > 0 ? Math.min(100, Math.round((book.words / book.targetWords) * 100)) : 0
       const spine = book.titlePending ? '新' : String(book.title || '书').slice(0, 1)
+      const displayTitle = book.titlePending ? '还没起名的新书' : book.title || '未命名'
       const early = book.stage === 'seed' || book.stage === 'idea' || book.stage === 'blueprint'
       const known = value => (value && value !== '待定' ? value : '')
       return h(
-        'div',
+        'article',
         {
-          className: 'nf-card',
-          role: 'button',
-          tabIndex: 0,
+          className: `nf-card${menuOpen ? ' menu-open' : ''}`,
           'data-nf-book': book.dir,
-          onClick: onOpen,
-          onKeyDown: event => {
-            // 卡片是 role=button：Enter 和空格都该能打开（空格是按钮的默认键）
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault()
-              onOpen()
-            }
-          },
         },
-        h('span', { className: 'nf-spine', 'aria-hidden': true }, spine),
         h(
-          'span',
-          null,
+          'button',
+          {
+            type: 'button',
+            className: 'nf-card-main',
+            'aria-label': `打开《${displayTitle}》`,
+            title: `打开《${displayTitle}》`,
+            onClick: onOpen,
+          },
+          h('span', { className: 'nf-spine', 'aria-hidden': true }, spine),
           h(
-            'div',
-            { className: 'nf-card-title' },
-            book.titlePending ? '还没起名的新书' : book.title || '未命名',
-            book.stageLabel && book.stage !== 'serial' ? h('span', { className: 'nf-card-stage' }, book.stageLabel) : null,
-          ),
-          // 还没写起来的书：显示点子或一句话故事，比「待定 · 待定」有用
-          early
-            ? h('div', { className: 'nf-card-next' }, book.logline || book.seed || '还没有点子')
-            : h('div', { className: 'nf-card-meta' }, `${known(book.genre) || '未设题材'} · ${known(book.style) || '未设文风'}`),
-          duplicateTitle
-            ? h(
-                'div',
-                { className: 'nf-card-path', title: book.dir ?? '' },
-                `同名的另一本 · ${String(book.dir ?? '').split(/[\\/]/u).filter(Boolean).slice(-2).join('/') || book.dir || '目录未知'}`,
-              )
-            : null,
-          h('div', { className: 'nf-card-bar' }, h('span', { style: { width: `${pct}%` } })),
-          h(
-            'div',
-            { className: 'nf-card-foot' },
+            'span',
+            { className: 'nf-card-body' },
             h(
-              'span',
-              { title: book.runningJob?.text || book.runningJob?.label || '' },
-              book.running
-                ? `正在写${book.runningJob?.label ? ` · ${book.runningJob.label}` : '…'}`
-                : book.pending > 0
-                  ? `${book.pending} 项等你确认`
-                  : early
-                    ? (book.nextLabel ?? '')
-                    : `${book.words} / ${book.targetWords} 字`,
+              'div',
+              { className: 'nf-card-title' },
+              h('span', { className: 'nf-card-name' }, displayTitle),
+              book.stageLabel && book.stage !== 'serial' ? h('span', { className: 'nf-card-stage' }, book.stageLabel) : null,
+              book.archived ? h('span', { className: 'nf-card-flag' }, '已归档') : null,
             ),
-            h('span', null, `定稿 ${book.finalized}/${book.totalChapters ?? book.chapters} 章`),
+            // 还没写起来的书：显示点子或一句话故事，比「待定 · 待定」有用
+            early
+              ? h('div', { className: 'nf-card-next' }, book.logline || book.seed || '还没有点子')
+              : h('div', { className: 'nf-card-meta' }, `${known(book.genre) || '未设题材'} · ${known(book.style) || '未设文风'}`),
+            duplicateTitle
+              ? h(
+                  'div',
+                  { className: 'nf-card-path', title: book.dir ?? '' },
+                  `同名的另一本 · ${String(book.dir ?? '').split(/[\\/]/u).filter(Boolean).slice(-2).join('/') || book.dir || '目录未知'}`,
+                )
+              : null,
+            h('div', { className: 'nf-card-bar' }, h('span', { style: { width: `${pct}%` } })),
+            h(
+              'div',
+              { className: 'nf-card-foot' },
+              h(
+                'span',
+                { title: book.runningJob?.text || book.runningJob?.label || '' },
+                book.running
+                  ? `正在写${book.runningJob?.label ? ` · ${book.runningJob.label}` : '…'}`
+                  : book.pending > 0
+                    ? `${book.pending} 项等你确认`
+                    : early
+                      ? (book.nextLabel ?? '')
+                      : `${book.words} / ${book.targetWords} 字`,
+              ),
+              h('span', null, `定稿 ${book.finalized}/${book.totalChapters ?? book.chapters} 章`),
+            ),
           ),
         ),
         h(
@@ -3681,22 +3869,24 @@ function useBookFreshness(revision, onFresh) {
           },
           '⋯',
         ),
-        book.archived ? h('span', { className: 'nf-card-flag' }, '已归档') : null,
         menuOpen ? h(BookMenu, { book, onClose: onMenu }) : null,
       )
     }
 
     function BookMenu({ book, onClose }) {
       const s = useStore()
-      const item = (label, action, name, pending = false) =>
+      const displayTitle = book.titlePending ? '还没起名的新书' : book.title || '未命名'
+      const deleteKey = `trash:${book.dir}`
+      const item = (label, action, name, pending = false, danger = false) =>
         h(
           'button',
           {
             type: 'button',
             role: 'menuitem',
-            className: 'nf-menu-item',
+            className: `nf-menu-item${danger ? ' danger' : ''}`,
             'data-nf-action': name,
             disabled: pending,
+            title: name === 'trash-book' && book.runningJob ? '先停下正在运行的任务，再把书移入回收站。' : undefined,
             onClick: event => {
               event.stopPropagation()
               if (pending) return
@@ -3706,6 +3896,17 @@ function useBookFreshness(revision, onFresh) {
                   message: book.archived ? '这本书会重新出现在书架上，稿件不会变化。' : '这本书会移出默认书架，稿件不会删除。之后可在「显示已归档」里找回。',
                   ok: book.archived ? '取消归档' : '归档',
                   onOk: action,
+                })
+                onClose()
+                return
+              }
+              if (name === 'trash-book') {
+                ask({
+                  title: '删除这本书？',
+                  message: `《${displayTitle}》会从书架移除，整本目录（书稿、设定、审校、账本）会移到回收站；可在书架「回收站」恢复，或之后彻底删除。`,
+                  ok: '移入回收站',
+                  danger: true,
+                  onOk: () => void removeToTrash(),
                 })
                 onClose()
                 return
@@ -3725,8 +3926,17 @@ function useBookFreshness(revision, onFresh) {
           set({ error: messageOf(error) })
         }
       }
+      const removeToTrash = async () => {
+        try {
+          await pendingPost(deleteKey, '/book/delete', { book: book.dir, confirmTitle: book.title })
+          await refreshBooks()
+          set({ notice: `《${displayTitle}》已移入回收站。可在书架「回收站」恢复或彻底删除。`, error: null })
+        } catch (error) {
+          set({ error: messageOf(error) })
+        }
+      }
       return h(
-        'span',
+        'div',
         { className: 'nf-menu', role: 'menu', onClick: event => event.stopPropagation() },
         item('打开目录', () => void pendingPost(`reveal:${book.dir}`, '/reveal', { book: book.dir }).catch(error => set({ error: messageOf(error) })), 'reveal', Boolean(s.pending?.[`reveal:${book.dir}`])),
         item('重命名', () => set({ renaming: book.dir }), 'rename'),
@@ -3742,6 +3952,7 @@ function useBookFreshness(revision, onFresh) {
             }, 'cancel-job')
           : null,
         item(book.archived ? '取消归档' : '归档（不删稿）', archive, 'archive', Boolean(s.pending?.[`archive:${book.dir}`])),
+        item(book.runningJob ? '删除（请先停下正在运行的任务）' : '删除（移入回收站）…', () => {}, 'trash-book', Boolean(s.pending?.[deleteKey]) || Boolean(book.runningJob), true),
         item('取消', () => {}, 'menu-cancel'),
       )
     }
@@ -11404,8 +11615,8 @@ function useBookFreshness(revision, onFresh) {
           loadProjectPanels,
           openChapter,
           stopPolling,
-        components: { Panel, ForgeIcon, ForgeFallbackButton, Page, Shelf, ShelfCard, BookView, SettingsView, ChapterView, ChapterEditor, OutlineEditor, Tuning, Findings, ChapterList, BlueprintView, IdeaWizard, PendingBox, CreateForm, MapTab, WorldTab, MindsTab, MindEditor, CardEditor, NextBlock, JobDone, RunDock, RunDrawer, RunSheet, AuthorRules, BookNav, ChaptersView, RunsView, ImpactBox, LiveOutput },
-      helpers: { filterCardRefs, filterCardList, cardSelForProposal, readForm, settingsDirtyOf, settingsImpactPreview, settingsMismatchOf, staleJobAfterState, jobBelongsToBook, createButtonText, jobStateSyncDue, objectDraftShouldWrite, proposalPreview },
+        components: { Panel, ForgeIcon, ForgeFallbackButton, Page, Shelf, ShelfCard, BookMenu, BookTrashDialog, BookView, SettingsView, ChapterView, ChapterEditor, OutlineEditor, Tuning, Findings, ChapterList, BlueprintView, IdeaWizard, PendingBox, CreateForm, MapTab, WorldTab, MindsTab, MindEditor, CardEditor, NextBlock, JobDone, RunDock, RunDrawer, RunSheet, AuthorRules, BookNav, ChaptersView, RunsView, ImpactBox, LiveOutput },
+      helpers: { filterCardRefs, filterCardList, cardSelForProposal, readForm, settingsDirtyOf, settingsImpactPreview, settingsMismatchOf, staleJobAfterState, jobBelongsToBook, createButtonText, jobStateSyncDue, objectDraftShouldWrite, proposalPreview, formatTrashTime },
         }
       }
     } catch {
