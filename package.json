@@ -1,6 +1,6 @@
 {
   "name": "dsh-moge-novel-forge",
-  "version": "0.74.3",
+  "version": "0.74.4",
   "type": "module",
   "description": "DeepSeek Harness novel-writing workspace: bookshelf, outlines and chapter planning, drafting/review/revision/finalization, setting cards and maps, export, and live model-output preview.",
   "icon": "icon.svg",
