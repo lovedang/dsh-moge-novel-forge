@@ -1690,11 +1690,11 @@ window.__ModuleLoader__.load({
   font-size:18px;font-weight:650;border:1px solid var(--nf-ink-soft);}
   .nf-card-title{display:flex;align-items:center;gap:6px;min-width:0;padding-right:30px;font-size:14.5px;font-weight:600;margin:0 0 4px;}
   .nf-card-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.nf-card-meta{font-size:11.5px;color:var(--dsw-alias-label-secondary,#6b6b70);margin-bottom:10px;
+.nf-card-meta{display:block;font-size:11.5px;color:var(--dsw-alias-label-secondary,#6b6b70);margin-bottom:10px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.nf-card-path{font-size:10.5px;color:var(--dsw-alias-label-secondary,#6b6b70);opacity:.8;margin:-4px 0 8px;
+.nf-card-path{display:block;font-size:10.5px;color:var(--dsw-alias-label-secondary,#6b6b70);opacity:.8;margin:-4px 0 8px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.nf-card-bar{height:3px;border-radius:2px;background:var(--nf-line);overflow:hidden;}
+.nf-card-bar{display:block;height:3px;border-radius:2px;background:var(--nf-line);overflow:hidden;}
 .nf-card-bar span{display:block;height:100%;background:var(--nf-ink);}
 .nf-card-foot{display:flex;justify-content:space-between;margin-top:8px;font-size:11px;
   color:var(--dsw-alias-label-secondary,#6b6b70);font-variant-numeric:tabular-nums;}
@@ -3399,6 +3399,8 @@ function useBookFreshness(revision, onFresh) {
         }
       }
       const openTrash = () => {
+        setTrashItems([])
+        setTrashError('')
         setTrashOpen(true)
         void loadTrash()
       }
@@ -3419,10 +3421,13 @@ function useBookFreshness(revision, onFresh) {
       }
       const purgeTrashBook = item => {
         if (trashBusy) return
+        const onDisk = item.exists !== false
         ask({
-          title: '彻底删除这本书？',
-          message: `《${item.title || '未命名'}》的整个目录会从回收站永久删除，书稿、设定、审校与账本都无法恢复。此操作不可撤销。`,
-          ok: '彻底删除',
+          title: onDisk ? '彻底删除这本书？' : '清除这条回收站记录？',
+          message: onDisk
+            ? `《${item.title || '未命名'}》的整个目录会从回收站永久删除，书稿、设定、审校与账本都无法恢复。此操作不可撤销。`
+            : `《${item.title || '未命名'}》的目录已经不在磁盘上，无法再恢复；这里只清除回收站里的记录。`,
+          ok: onDisk ? '彻底删除' : '清除记录',
           danger: true,
           onOk: async () => {
             setTrashBusy(`purge:${item.id}`)
@@ -3431,7 +3436,7 @@ function useBookFreshness(revision, onFresh) {
               await post('/book/trash/purge', { id: item.id, confirmTitle: item.title || '' })
               await loadTrash()
               await refreshBooks()
-              set({ notice: `已彻底删除《${item.title || '未命名'}》。`, error: null })
+              set({ notice: onDisk ? `已彻底删除《${item.title || '未命名'}》。` : `已清除回收站记录《${item.title || '未命名'}》。`, error: null })
             } catch (error) {
               setTrashError(messageOf(error))
             } finally {
@@ -3775,10 +3780,10 @@ function useBookFreshness(revision, onFresh) {
                               className: 'nf-btn',
                               style: { flex: 'none', height: 30, padding: '0 10px', fontSize: 11.5, color: 'var(--dsw-alias-state-danger-primary,#b3261e)' },
                               'data-nf-action': `trash-purge:${item.id}`,
-                              disabled: Boolean(busy) || !item.exists,
+                              disabled: Boolean(busy),
                               onClick: () => onPurge(item),
                             },
-                            busy === `purge:${item.id}` ? '删除中…' : '彻底删除',
+                            busy === `purge:${item.id}` ? '删除中…' : item.exists === false ? '清除记录' : '彻底删除',
                           ),
                         ),
                       ),
@@ -3816,7 +3821,7 @@ function useBookFreshness(revision, onFresh) {
             'span',
             { className: 'nf-card-body' },
             h(
-              'div',
+              'span',
               { className: 'nf-card-title' },
               h('span', { className: 'nf-card-name' }, displayTitle),
               book.stageLabel && book.stage !== 'serial' ? h('span', { className: 'nf-card-stage' }, book.stageLabel) : null,
@@ -3824,18 +3829,18 @@ function useBookFreshness(revision, onFresh) {
             ),
             // 还没写起来的书：显示点子或一句话故事，比「待定 · 待定」有用
             early
-              ? h('div', { className: 'nf-card-next' }, book.logline || book.seed || '还没有点子')
-              : h('div', { className: 'nf-card-meta' }, `${known(book.genre) || '未设题材'} · ${known(book.style) || '未设文风'}`),
+              ? h('span', { className: 'nf-card-next' }, book.logline || book.seed || '还没有点子')
+              : h('span', { className: 'nf-card-meta' }, `${known(book.genre) || '未设题材'} · ${known(book.style) || '未设文风'}`),
             duplicateTitle
               ? h(
-                  'div',
+                  'span',
                   { className: 'nf-card-path', title: book.dir ?? '' },
                   `同名的另一本 · ${String(book.dir ?? '').split(/[\\/]/u).filter(Boolean).slice(-2).join('/') || book.dir || '目录未知'}`,
                 )
               : null,
-            h('div', { className: 'nf-card-bar' }, h('span', { style: { width: `${pct}%` } })),
+            h('span', { className: 'nf-card-bar' }, h('span', { style: { width: `${pct}%` } })),
             h(
-              'div',
+              'span',
               { className: 'nf-card-foot' },
               h(
                 'span',
