@@ -1684,6 +1684,11 @@ window.__ModuleLoader__.load({
   .nf-card-main:focus-visible{outline:2px solid var(--nf-ink);outline-offset:3px;}
   .nf-card-body{display:block;min-width:0;}
   .nf-card.menu-open{z-index:30;}
+  .nf-card.selected{border-color:var(--nf-ink);background:color-mix(in srgb,var(--nf-ink) 5%,var(--dsw-alias-bg-layer-1,#fff));}
+  .nf-card.selected:hover{border-color:var(--nf-ink);}
+  .nf-card-check{position:absolute;top:12px;right:12px;width:18px;height:18px;margin:0;padding:0;z-index:2;
+    accent-color:var(--nf-ink);cursor:pointer;}
+  .nf-card-check:focus-visible{outline:2px solid var(--nf-ink);outline-offset:2px;}
 .nf-card:hover{border-color:var(--nf-ink-soft);transform:translateY(-1px);}
 .nf-spine{width:44px;height:60px;border-radius:5px;display:flex;align-items:center;justify-content:center;
   background:color-mix(in srgb,var(--nf-ink) 14%,transparent);color:var(--nf-ink);
@@ -1748,6 +1753,18 @@ window.__ModuleLoader__.load({
   .nf-trash-actions{display:flex;gap:6px;flex:none;align-items:center;padding-top:2px;}
   .nf-trash-empty{padding:22px 12px;text-align:center;font-size:12.5px;color:var(--dsw-alias-label-secondary,#6b6b70);
     border:1px dashed var(--nf-line);border-radius:10px;}
+  .nf-batchbar.shelf-batchbar{margin:0 0 14px;max-width:1180px;padding:8px 11px;}
+  .nf-batchbar-count{font-weight:600;color:var(--dsw-alias-label-primary,#111);}
+  .nf-batchbar-spacer{flex:1;}
+  .nf-trash-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:2px 0 8px;padding:7px 9px;
+    border:1px solid var(--nf-line);border-radius:9px;background:var(--nf-soft);font-size:12px;}
+  .nf-trash-toolbar .nf-btn{flex:none;height:28px;padding:0 10px;font-size:12px;}
+  .nf-trash-all{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;}
+  .nf-trash-all input{margin:0;accent-color:var(--nf-ink);}
+  .nf-trash-all input:focus-visible,.nf-trash-check:focus-visible{outline:2px solid var(--nf-ink);outline-offset:2px;}
+  .nf-trash-count{color:var(--dsw-alias-label-secondary,#6b6b70);}
+  .nf-trash-toolbar-spacer{flex:1;}
+  .nf-trash-check{flex:none;width:17px;height:17px;margin:3px 0 0;padding:0;accent-color:var(--nf-ink);cursor:pointer;}
 
 /* 模型试跑 */
 .nf-hint{font-size:11.5px;line-height:1.65;color:var(--dsw-alias-label-secondary,#6b6b70);margin-bottom:10px;}
@@ -3379,6 +3396,9 @@ function useBookFreshness(revision, onFresh) {
       const [trashLoading, setTrashLoading] = React.useState(false)
       const [trashBusy, setTrashBusy] = React.useState('')
       const [trashError, setTrashError] = React.useState('')
+      const [shelfSelecting, setShelfSelecting] = React.useState(false)
+      const [shelfSelected, setShelfSelected] = React.useState([])
+      const [trashSelected, setTrashSelected] = React.useState([])
       const books = s.books ?? []
       // 同名书（尤其是「打开已有书」之后）在卡片上要能区分：只有撞名时才显示目录尾巴。
       const titleKey = book => (book.titlePending ? '（待起名）' : book.title || '未命名')
@@ -3386,6 +3406,11 @@ function useBookFreshness(revision, onFresh) {
       for (const item of books) titleCount.set(titleKey(item), (titleCount.get(titleKey(item)) ?? 0) + 1)
       const menuBook = books.find(item => item.dir === s.menuFor) ?? null
       const renameBook = books.find(item => item.dir === s.renaming) ?? null
+      const selectedSet = new Set(shelfSelected)
+      const selectedBooks = books.filter(book => selectedSet.has(book.dir))
+      const allSelected = books.length > 0 && selectedBooks.length === books.length
+      const shelfBatchBusy = Boolean(s.pending?.['shelf-batch-archive']) || Boolean(s.pending?.['shelf-batch-delete'])
+      const shelfBatchBlocked = selectedBooks.some(book => Boolean(book.runningJob))
       const loadTrash = async () => {
         setTrashLoading(true)
         setTrashError('')
@@ -3400,6 +3425,7 @@ function useBookFreshness(revision, onFresh) {
       }
       const openTrash = () => {
         setTrashItems([])
+        setTrashSelected([])
         setTrashError('')
         setTrashOpen(true)
         void loadTrash()
@@ -3445,6 +3471,113 @@ function useBookFreshness(revision, onFresh) {
           },
         })
       }
+      const toggleShelfSelecting = () => {
+        if (shelfSelecting) {
+          setShelfSelecting(false)
+          setShelfSelected([])
+        } else {
+          setShelfSelecting(true)
+          setShelfSelected([])
+          set({ menuFor: null })
+        }
+      }
+      const toggleShelfBook = dir => setShelfSelected(prev => (prev.includes(dir) ? prev.filter(item => item !== dir) : [...prev, dir]))
+      const toggleShelfSelectAll = () => setShelfSelected(allSelected ? [] : books.map(book => book.dir))
+      const runBatchArchive = async archived => {
+        const targets = books.filter(book => selectedSet.has(book.dir) && Boolean(book.archived) !== archived)
+        if (targets.length === 0 || shelfBatchBusy || targets.some(book => book.runningJob)) return
+        try {
+          const result = await pendingPost('shelf-batch-archive', '/archive-batch', { books: targets.map(book => book.dir), archived })
+          if (!result) return
+          await refreshBooks()
+          setShelfSelecting(false)
+          setShelfSelected([])
+          const changed = Number(result.count) || targets.length
+          set({ notice: archived ? `已归档 ${changed} 本书，稿件没有删除。` : `已取消归档 ${changed} 本书。`, error: null })
+        } catch (error) {
+          set({ error: messageOf(error) })
+        }
+      }
+      const runBatchDelete = async targets => {
+        try {
+          const result = await pendingPost('shelf-batch-delete', '/book/delete-batch', { books: targets.map(book => ({ book: book.dir, confirmTitle: book.title ?? '' })) })
+          if (!result) return
+          await refreshBooks()
+          setShelfSelecting(false)
+          setShelfSelected([])
+          set({ notice: `已把 ${Number(result.count) || targets.length} 本书移入回收站。可在书架「回收站」恢复或彻底删除。`, error: null })
+        } catch (error) {
+          set({ error: messageOf(error) })
+        }
+      }
+      const askBatchDelete = () => {
+        const targets = selectedBooks
+        if (targets.length === 0 || shelfBatchBusy || shelfBatchBlocked) return
+        const names = targets.map(book => (book.titlePending ? '还没起名的新书' : book.title || '未命名'))
+        const preview = `${names.slice(0, 6).map(name => `《${name}》`).join('、')}${names.length > 6 ? ` 等 ${names.length} 本` : ''}`
+        ask({
+          title: `删除选中的 ${targets.length} 本书？`,
+          message: `${preview} 会从书架移除，整本目录（书稿、设定、审校、账本）会移到回收站；可在书架「回收站」恢复，或之后彻底删除。`,
+          ok: '移入回收站',
+          danger: true,
+          onOk: () => void runBatchDelete(targets),
+        })
+      }
+      const toggleTrashSelect = id => setTrashSelected(prev => (prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]))
+      const toggleTrashSelectAll = () => {
+        const all = trashItems.length > 0 && trashItems.every(item => trashSelected.includes(item.id))
+        setTrashSelected(all ? [] : trashItems.map(item => item.id))
+      }
+      const restoreSelectedTrash = async () => {
+        if (trashBusy) return
+        const chosen = trashItems.filter(item => trashSelected.includes(item.id))
+        if (chosen.length === 0 || chosen.some(item => item.exists === false)) return
+        setTrashBusy('restore-selected')
+        setTrashError('')
+        try {
+          const result = await post('/book/trash/restore-batch', { ids: chosen.map(item => item.id) })
+          await loadTrash()
+          await refreshBooks()
+          setTrashSelected([])
+          set({ notice: `已恢复 ${Number(result?.count) || chosen.length} 本书。`, error: null })
+        } catch (error) {
+          setTrashError(messageOf(error))
+        } finally {
+          setTrashBusy('')
+        }
+      }
+      const runPurgeSelectedTrash = async targets => {
+        if (trashBusy) return
+        setTrashBusy('purge-selected')
+        setTrashError('')
+        try {
+          const result = await post('/book/trash/purge-batch', { items: targets.map(item => ({ id: item.id, confirmTitle: item.title || '' })) })
+          await loadTrash()
+          await refreshBooks()
+          setTrashSelected([])
+          const removedFromDisk = targets.some(item => item.exists !== false)
+          set({ notice: removedFromDisk ? `已彻底删除 ${Number(result?.count) || targets.length} 条回收站记录。` : `已清除 ${Number(result?.count) || targets.length} 条残留回收站记录。`, error: null })
+        } catch (error) {
+          setTrashError(messageOf(error))
+        } finally {
+          setTrashBusy('')
+        }
+      }
+      const askPurgeSelectedTrash = () => {
+        const targets = trashItems.filter(item => trashSelected.includes(item.id))
+        if (targets.length === 0 || trashBusy) return
+        const missing = targets.filter(item => item.exists === false).length
+        const allMissing = missing === targets.length
+        ask({
+          title: allMissing ? `清除选中的 ${targets.length} 条记录？` : `彻底删除选中的 ${targets.length} 条记录？`,
+          message: allMissing
+            ? `所选 ${targets.length} 条记录对应的目录都已不在磁盘上，这里只清除回收站记录。`
+            : `所选 ${targets.length - missing} 本书的整个目录会从回收站永久删除，书稿、设定、审校与账本都无法恢复。${missing > 0 ? `另有 ${missing} 条目录已不在磁盘上，只清除其记录。` : ''}此操作不可撤销。`,
+          ok: allMissing ? '清除记录' : '彻底删除',
+          danger: true,
+          onOk: () => void runPurgeSelectedTrash(targets),
+        })
+      }
       const submitOpen = async () => {
         const dir = openDir.trim()
         if (openBusy) return
@@ -3479,6 +3612,7 @@ function useBookFreshness(revision, onFresh) {
               'data-nf-action': 'toggle-archived',
               onClick: () => {
                 const next = !s.showArchived
+                if (shelfSelecting) setShelfSelected([])
                 set({ showArchived: next })
                 void refreshBooks(next)
               },
@@ -3496,6 +3630,20 @@ function useBookFreshness(revision, onFresh) {
             },
             `回收站${Number(s.trashCount) > 0 ? `（${Number(s.trashCount)}）` : ''}`,
           ),
+          books.length > 0 || shelfSelecting
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'nf-sec-link',
+                  'data-nf-action': 'toggle-shelf-select',
+                  'aria-pressed': shelfSelecting ? 'true' : 'false',
+                  title: '勾选多本书，批量归档、取消归档或移入回收站',
+                  onClick: toggleShelfSelecting,
+                },
+                shelfSelecting ? '退出批量' : '批量管理',
+              )
+            : null,
           h(
             'button',
             {
@@ -3524,6 +3672,72 @@ function useBookFreshness(revision, onFresh) {
             '＋ 新建',
           ),
         ),
+        shelfSelecting
+          ? h(
+              'div',
+              { className: 'nf-batchbar shelf-batchbar', 'data-nf-action': 'shelf-batchbar' },
+              h('span', { className: 'nf-batchbar-count', 'aria-live': 'polite' }, `已选 ${selectedBooks.length} / ${books.length} 本`),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'nf-ghost',
+                  'data-nf-action': 'shelf-select-all',
+                  disabled: allSelected || shelfBatchBusy || books.length === 0,
+                  onClick: toggleShelfSelectAll,
+                },
+                '全选',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'nf-ghost',
+                  'data-nf-action': 'shelf-select-none',
+                  disabled: selectedBooks.length === 0 || shelfBatchBusy,
+                  onClick: () => setShelfSelected([]),
+                },
+                '清空',
+              ),
+              h('span', { className: 'nf-batchbar-spacer' }),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'nf-btn',
+                  'data-nf-action': 'shelf-batch-unarchive',
+                  disabled: shelfBatchBusy || shelfBatchBlocked || !selectedBooks.some(book => Boolean(book.archived)),
+                  title: shelfBatchBlocked ? '所选中有正在运行的任务，先停下后再批量操作。' : '把选中的已归档书移回书架（稿件不变）。',
+                  onClick: () => void runBatchArchive(false),
+                },
+                '取消归档',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'nf-btn',
+                  'data-nf-action': 'shelf-batch-archive',
+                  disabled: shelfBatchBusy || shelfBatchBlocked || !selectedBooks.some(book => !book.archived),
+                  title: shelfBatchBlocked ? '所选中有正在运行的任务，先停下后再批量操作。' : '把选中的书移出默认书架，稿件不删除。',
+                  onClick: () => void runBatchArchive(true),
+                },
+                '归档',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'nf-btn danger',
+                  'data-nf-action': 'shelf-batch-delete',
+                  disabled: shelfBatchBusy || shelfBatchBlocked || selectedBooks.length === 0,
+                  title: shelfBatchBlocked ? '所选中有正在运行的任务，先停下后再批量删除。' : '把选中的书整本移入回收站，可恢复。',
+                  onClick: askBatchDelete,
+                },
+                '移入回收站…',
+              ),
+            )
+          : null,
         opening
           ? h(
               'div',
@@ -3589,7 +3803,10 @@ function useBookFreshness(revision, onFresh) {
               key: book.dir,
               book,
               duplicateTitle: (titleCount.get(titleKey(book)) ?? 0) > 1,
-              menuOpen: s.menuFor === book.dir,
+              menuOpen: !shelfSelecting && s.menuFor === book.dir,
+              selecting: shelfSelecting,
+              selected: selectedSet.has(book.dir),
+              onSelect: () => toggleShelfBook(book.dir),
               onOpen: () => void navigate({ name: 'book', book: book.dir }),
               onMenu: () => set({ menuFor: s.menuFor === book.dir ? null : book.dir }),
             }),
@@ -3626,6 +3843,11 @@ function useBookFreshness(revision, onFresh) {
               onClose: () => !trashBusy && setTrashOpen(false),
               onRestore: item => void restoreTrashBook(item),
               onPurge: purgeTrashBook,
+              selectedIds: trashSelected,
+              onToggle: toggleTrashSelect,
+              onToggleAll: toggleTrashSelectAll,
+              onRestoreSelected: () => void restoreSelectedTrash(),
+              onPurgeSelected: askPurgeSelectedTrash,
             })
           : null,
 
@@ -3718,7 +3940,25 @@ function useBookFreshness(revision, onFresh) {
     }
 
     /** 书架回收站：整本书移走后可恢复 / 彻底删除；所有操作都先经过后端校验。 */
-    function BookTrashDialog({ items, loading, error, busy, onClose, onRestore, onPurge }) {
+    function BookTrashDialog({
+      items = [],
+      loading,
+      error,
+      busy,
+      onClose,
+      onRestore,
+      onPurge,
+      selectedIds = [],
+      onToggle,
+      onToggleAll,
+      onRestoreSelected,
+      onPurgeSelected,
+    }) {
+      const chosen = new Set(selectedIds ?? [])
+      const selectedItems = items.filter(item => chosen.has(item.id))
+      const allChosen = items.length > 0 && selectedItems.length === items.length
+      const restoreBlocked = selectedItems.length === 0 || selectedItems.some(item => item.exists === false)
+      const purgeBlocked = selectedItems.length === 0
       return h(
         'div',
         { className: 'nf-dialog-mask', 'data-nf-action': 'book-trash-dialog', onClick: () => !busy && onClose() },
@@ -3737,7 +3977,7 @@ function useBookFreshness(revision, onFresh) {
             h('h3', { id: 'nf-trash-title' }, '书架回收站'),
             h('button', { type: 'button', className: 'nf-sec-link', disabled: Boolean(busy), onClick: onClose }, '关闭'),
           ),
-          h('div', { className: 'nf-hint', style: { margin: '0 0 10px' } }, '移入回收站的书不在书架上显示，整本目录仍在本地；可以恢复到原路径，或彻底删除。'),
+          h('div', { className: 'nf-hint', style: { margin: '0 0 10px' } }, '移入回收站的书不在书架上显示，整本目录仍在本地；可以恢复到原路径，或彻底删除。可勾选多本一起处理。'),
           loading
             ? h('div', { className: 'nf-trash-empty' }, '正在读取回收站…')
             : error && items.length === 0
@@ -3745,45 +3985,104 @@ function useBookFreshness(revision, onFresh) {
               : items.length === 0
                 ? h('div', { className: 'nf-trash-empty' }, '回收站是空的。删除的书会先放在这里，可恢复或彻底删除。')
                 : h(
-                    'div',
-                    { className: 'nf-trash-list' },
-                    items.map(item =>
+                    React.Fragment,
+                    null,
+                    h(
+                      'div',
+                      { className: 'nf-trash-toolbar' },
                       h(
-                        'div',
-                        { key: item.id, className: 'nf-trash-item', 'data-nf-trash': item.id },
+                        'label',
+                        { className: 'nf-trash-all' },
+                        h('input', {
+                          type: 'checkbox',
+                          checked: allChosen,
+                          disabled: Boolean(busy),
+                          'data-nf-action': 'trash-select-all',
+                          'aria-label': '全选回收站条目',
+                          onChange: () => onToggleAll?.(),
+                        }),
+                        '全选',
+                      ),
+                      h('span', { className: 'nf-trash-count', 'aria-live': 'polite' }, selectedItems.length > 0 ? `已选 ${selectedItems.length} 本` : `共 ${items.length} 本`),
+                      h('span', { className: 'nf-trash-toolbar-spacer' }),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'nf-btn',
+                          'data-nf-action': 'trash-restore-selected',
+                          disabled: Boolean(busy) || restoreBlocked,
+                          title: selectedItems.some(item => item.exists === false) ? '所选中有目录已丢失的书，不能恢复，只能清除记录。' : undefined,
+                          onClick: () => onRestoreSelected?.(),
+                        },
+                        busy === 'restore-selected' ? '恢复中…' : '恢复所选',
+                      ),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'nf-btn danger',
+                          'data-nf-action': 'trash-purge-selected',
+                          disabled: Boolean(busy) || purgeBlocked,
+                          onClick: () => onPurgeSelected?.(),
+                        },
+                        busy === 'purge-selected'
+                          ? '删除中…'
+                          : selectedItems.length > 0 && selectedItems.every(item => item.exists === false)
+                            ? '清除所选记录'
+                            : '彻底删除所选',
+                      ),
+                    ),
+                    h(
+                      'div',
+                      { className: 'nf-trash-list' },
+                      items.map(item =>
                         h(
                           'div',
-                          { className: 'nf-trash-info' },
-                          h('b', null, item.title || '未命名'),
-                          h('div', { className: 'nf-trash-path', title: item.originalDir }, item.originalDir),
-                          h('div', { className: 'nf-trash-meta' }, `删除于 ${formatTrashTime(item.deletedAt)}${item.exists ? '' : ' · 目录已不在磁盘'}`),
-                        ),
-                        h(
-                          'div',
-                          { className: 'nf-trash-actions' },
+                          { key: item.id, className: 'nf-trash-item', 'data-nf-trash': item.id },
+                          h('input', {
+                            type: 'checkbox',
+                            className: 'nf-trash-check',
+                            checked: chosen.has(item.id),
+                            disabled: Boolean(busy),
+                            'data-nf-trash-select': item.id,
+                            'aria-label': `选择《${item.title || '未命名'}》`,
+                            onChange: () => onToggle?.(item.id),
+                          }),
                           h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'nf-btn primary',
-                              style: { flex: 'none', height: 30, padding: '0 12px', fontSize: 11.5 },
-                              'data-nf-action': `trash-restore:${item.id}`,
-                              disabled: Boolean(busy) || !item.exists,
-                              onClick: () => onRestore(item),
-                            },
-                            busy === `restore:${item.id}` ? '恢复中…' : '恢复',
+                            'div',
+                            { className: 'nf-trash-info' },
+                            h('b', null, item.title || '未命名'),
+                            h('div', { className: 'nf-trash-path', title: item.originalDir }, item.originalDir),
+                            h('div', { className: 'nf-trash-meta' }, `删除于 ${formatTrashTime(item.deletedAt)}${item.exists ? '' : ' · 目录已不在磁盘'}`),
                           ),
                           h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'nf-btn',
-                              style: { flex: 'none', height: 30, padding: '0 10px', fontSize: 11.5, color: 'var(--dsw-alias-state-danger-primary,#b3261e)' },
-                              'data-nf-action': `trash-purge:${item.id}`,
-                              disabled: Boolean(busy),
-                              onClick: () => onPurge(item),
-                            },
-                            busy === `purge:${item.id}` ? '删除中…' : item.exists === false ? '清除记录' : '彻底删除',
+                            'div',
+                            { className: 'nf-trash-actions' },
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'nf-btn primary',
+                                style: { flex: 'none', height: 30, padding: '0 12px', fontSize: 11.5 },
+                                'data-nf-action': `trash-restore:${item.id}`,
+                                disabled: Boolean(busy) || !item.exists,
+                                onClick: () => onRestore?.(item),
+                              },
+                              busy === `restore:${item.id}` ? '恢复中…' : '恢复',
+                            ),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'nf-btn',
+                                style: { flex: 'none', height: 30, padding: '0 10px', fontSize: 11.5, color: 'var(--dsw-alias-state-danger-primary,#b3261e)' },
+                                'data-nf-action': `trash-purge:${item.id}`,
+                                disabled: Boolean(busy),
+                                onClick: () => onPurge?.(item),
+                              },
+                              busy === `purge:${item.id}` ? '删除中…' : item.exists === false ? '清除记录' : '彻底删除',
+                            ),
                           ),
                         ),
                       ),
@@ -3794,17 +4093,18 @@ function useBookFreshness(revision, onFresh) {
       )
     }
 
-    function ShelfCard({ book, duplicateTitle = false, menuOpen, onOpen, onMenu }) {
+    function ShelfCard({ book, duplicateTitle = false, menuOpen, onOpen, onMenu, selecting = false, selected = false, onSelect }) {
       const total = book.totalChapters ?? book.chapters ?? 0
       const pct = total > 0 ? Math.min(100, Math.round((book.finalized / total) * 100)) : book.targetWords > 0 ? Math.min(100, Math.round((book.words / book.targetWords) * 100)) : 0
       const spine = book.titlePending ? '新' : String(book.title || '书').slice(0, 1)
       const displayTitle = book.titlePending ? '还没起名的新书' : book.title || '未命名'
       const early = book.stage === 'seed' || book.stage === 'idea' || book.stage === 'blueprint'
       const known = value => (value && value !== '待定' ? value : '')
+      const showMenu = Boolean(menuOpen) && !selecting
       return h(
         'article',
         {
-          className: `nf-card${menuOpen ? ' menu-open' : ''}`,
+          className: `nf-card${showMenu ? ' menu-open' : ''}${selecting ? ' selecting' : ''}${selected ? ' selected' : ''}`,
           'data-nf-book': book.dir,
         },
         h(
@@ -3812,9 +4112,10 @@ function useBookFreshness(revision, onFresh) {
           {
             type: 'button',
             className: 'nf-card-main',
-            'aria-label': `打开《${displayTitle}》`,
-            title: `打开《${displayTitle}》`,
-            onClick: onOpen,
+            'aria-label': selecting ? `${selected ? '取消选择' : '选择'}《${displayTitle}》` : `打开《${displayTitle}》`,
+            'aria-pressed': selecting ? (selected ? 'true' : 'false') : undefined,
+            title: selecting ? `${selected ? '取消选择' : '选择'}《${displayTitle}》` : `打开《${displayTitle}》`,
+            onClick: selecting ? onSelect : onOpen,
           },
           h('span', { className: 'nf-spine', 'aria-hidden': true }, spine),
           h(
@@ -3857,24 +4158,33 @@ function useBookFreshness(revision, onFresh) {
             ),
           ),
         ),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'nf-card-more',
-            title: '更多',
-            'aria-label': `更多：${book.titlePending ? '还没起名的新书' : book.title || '未命名'}`,
-            'aria-haspopup': 'menu',
-            'aria-expanded': menuOpen ? 'true' : 'false',
-            'data-nf-more': book.dir,
-            onClick: event => {
-              event.stopPropagation()
-              onMenu()
-            },
-          },
-          '⋯',
-        ),
-        menuOpen ? h(BookMenu, { book, onClose: onMenu }) : null,
+        selecting
+          ? h('input', {
+              type: 'checkbox',
+              className: 'nf-card-check',
+              checked: selected,
+              'data-nf-select': book.dir,
+              'aria-label': `选择《${displayTitle}》`,
+              onChange: () => onSelect?.(),
+            })
+          : h(
+              'button',
+              {
+                type: 'button',
+                className: 'nf-card-more',
+                title: '更多',
+                'aria-label': `更多：${book.titlePending ? '还没起名的新书' : book.title || '未命名'}`,
+                'aria-haspopup': 'menu',
+                'aria-expanded': showMenu ? 'true' : 'false',
+                'data-nf-more': book.dir,
+                onClick: event => {
+                  event.stopPropagation()
+                  onMenu()
+                },
+              },
+              '⋯',
+            ),
+        showMenu ? h(BookMenu, { book, onClose: onMenu }) : null,
       )
     }
 
