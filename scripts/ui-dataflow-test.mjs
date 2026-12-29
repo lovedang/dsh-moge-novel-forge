@@ -2214,6 +2214,7 @@ async function testShelfManagementUi() {
       main.props.role === undefined &&
       main.props['aria-label'] === '打开《甲书》' &&
       findAll(main, node => node === more).length === 0 &&
+      findAll(main, node => node.type === 'div').length === 0 &&
       findAll(initialCard, node => node.props?.['data-nf-more'] === DIR_A).length === 1 &&
       findAll(initialCard, node => node.props?.className === 'nf-card-name').length === 1 &&
       more.props['aria-haspopup'] === 'menu' &&
@@ -2381,6 +2382,47 @@ async function testShelfManagementUi() {
     JSON.stringify({ purgeCall: purgeCall?.body, trashCount: debug.store.trashCount, notice: debug.store.notice, error: debug.store.error, errors: rt.errors }),
   )
   rt.unmount()
+
+  /* ---- A2. 目录已丢失的回收站记录：不能恢复，但允许清除残留记录 ---- */
+  const staleItem = { id: 'tb-stale1', title: '旧记录', originalDir: 'T:\\测试\\旧记录', deletedAt, exists: false }
+  let purgedArg = null
+  let restoredArg = null
+  const rtStale = createRuntime(
+    () =>
+      h(debug.components.BookTrashDialog, {
+        items: [staleItem],
+        loading: false,
+        error: '',
+        busy: '',
+        onClose() {},
+        onRestore: item => {
+          restoredArg = item
+        },
+        onPurge: item => {
+          purgedArg = item
+        },
+      }),
+    {},
+  )
+  rtStale.render()
+  const staleRestore = findAction(rtStale.tree, 'trash-restore:tb-stale1')[0]
+  const stalePurge = findAction(rtStale.tree, 'trash-purge:tb-stale1')[0]
+  check(
+    '回收站：目录已不在磁盘时禁用恢复，但保留「清除记录」',
+    Boolean(staleRestore && stalePurge) &&
+      staleRestore.props.disabled === true &&
+      stalePurge.props.disabled === false &&
+      textOf(stalePurge) === '清除记录' &&
+      textOf(rtStale.tree).includes('目录已不在磁盘'),
+    JSON.stringify({ restoreDisabled: staleRestore?.props?.disabled, purgeDisabled: stalePurge?.props?.disabled, purgeText: textOf(stalePurge) }),
+  )
+  clickButton(stalePurge)
+  check(
+    '回收站：清除记录按钮把对应条目交给上层确认流程',
+    purgedArg === staleItem && restoredArg === null,
+    JSON.stringify({ purged: purgedArg?.id, restored: restoredArg?.id ?? null }),
+  )
+  rtStale.unmount()
 
   /* ---- B. 已归档徽标在标题流内 · 运行中书禁用删除 ---- */
   shelfBooks = [
