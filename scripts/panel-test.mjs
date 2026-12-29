@@ -1142,6 +1142,104 @@ try {
     )
   }
 
+  // 14j) 0.74.4 书架管理：删除 → 回收站 → 恢复 / 彻底删除；防误删、防占锁、外部书也能恢复回书架
+  {
+    const fileExists = async path => {
+      try {
+        await readFile(path)
+        return true
+      } catch {
+        return false
+      }
+    }
+    const created = await request('POST', '/create', { seed: '书架删除测试。', title: '待删之书', size: 'short', mode: 'review' })
+    const doomed = created.body?.book?.dir
+    const shelfBefore = (await request('GET', '/books?all=1')).body
+    const trashCountBefore = Number(shelfBefore?.trashCount) || 0
+    const wrong = await request('POST', '/book/delete', { book: doomed, confirmTitle: '写错的书名' })
+    check(
+      '书架删除：书名不匹配 400，不移动书，也不写回收站',
+      wrong.status === 400 && /书名不匹配/u.test(wrong.body?.error ?? '') && (await fileExists(join(doomed, 'book.toml'))) && (await request('GET', '/book/trash')).body?.count === trashCountBefore,
+      detail(wrong),
+    )
+    const deleted = await request('POST', '/book/delete', { book: doomed, confirmTitle: '待删之书' })
+    const trashId = deleted.body?.entry?.id
+    const shelfAfterDelete = (await request('GET', '/books?all=1')).body
+    const trashAfterDelete = (await request('GET', '/book/trash')).body
+    const goneState = await request('GET', `/state?book=${encodeURIComponent(doomed)}`)
+    check(
+      '书架删除：整本移入回收站，书架与 /book/trash、trashCount 一致，原路径打不开',
+      ok(deleted) && Boolean(trashId) && !(await fileExists(join(doomed, 'book.toml'))) && shelfAfterDelete?.books?.every(book => book.dir !== doomed) && shelfAfterDelete?.trashCount === trashCountBefore + 1 && trashAfterDelete?.items?.some(item => item.id === trashId && item.title === '待删之书' && item.originalDir === doomed && item.exists === true) && goneState.status === 400,
+      JSON.stringify({ status: deleted.status, id: trashId, before: trashCountBefore, after: shelfAfterDelete?.trashCount, dirs: shelfAfterDelete?.books?.map(book => book.title) }),
+    )
+    await mkdir(doomed, { recursive: true })
+    await writeFile(join(doomed, 'unrelated.txt'), '不要覆盖', 'utf8')
+    const conflict = await request('POST', '/book/trash/restore', { id: trashId })
+    check('回收站恢复：原目录有内容时 400 拒绝覆盖，回收站副本还在', conflict.status === 400 && /原目录已经有内容/u.test(conflict.body?.error ?? '') && (await fileExists(join(doomed, 'unrelated.txt'))) && (await request('GET', '/book/trash')).body?.items?.some(item => item.id === trashId))
+    await rm(doomed, { recursive: true, force: true })
+    const restored = await request('POST', '/book/trash/restore', { id: trashId })
+    const restoredState = await request('GET', `/state?book=${encodeURIComponent(doomed)}`)
+    const shelfAfterRestore = (await request('GET', '/books?all=1')).body
+    check(
+      '回收站恢复：回到原路径可打开，重新出现在书架，计数还原',
+      ok(restored) && (await fileExists(join(doomed, 'book.toml'))) && restoredState.status === 200 && restoredState.body?.title === '待删之书' && shelfAfterRestore?.books?.some(book => book.dir === doomed) && shelfAfterRestore?.trashCount === trashCountBefore,
+      JSON.stringify({ status: restored.status, state: restoredState.status, count: shelfAfterRestore?.trashCount }),
+    )
+    const deletedAgain = await request('POST', '/book/delete', { book: doomed, confirmTitle: '待删之书' })
+    const trashId2 = deletedAgain.body?.entry?.id
+    const wrongPurge = await request('POST', '/book/trash/purge', { id: trashId2, confirmTitle: '错的' })
+    const goodPurge = await request('POST', '/book/trash/purge', { id: trashId2, confirmTitle: '待删之书' })
+    const shelfAfterPurge = (await request('GET', '/books?all=1')).body
+    check(
+      '回收站彻底删除：书名不匹配 400 保留；匹配后目录/索引/计数一起清掉',
+      wrongPurge.status === 400 && /书名不匹配/u.test(wrongPurge.body?.error ?? '') && ok(goodPurge) && !(await fileExists(join(doomed, 'book.toml'))) && !(await request('GET', '/book/trash')).body?.items?.some(item => item.id === trashId2) && shelfAfterPurge?.trashCount === trashCountBefore,
+      JSON.stringify({ wrong: wrongPurge.status, good: goodPurge.status, count: shelfAfterPurge?.trashCount }),
+    )
+
+    // 占锁时拒绝删除（不移动、不入回收站）
+    const heldCreated = await request('POST', '/create', { seed: '占锁测试。', title: '占锁之书', size: 'short', mode: 'review' })
+    const heldDir = heldCreated.body?.book?.dir
+    let releaseHold, markHeld
+    const gate = new Promise(resolve => { releaseHold = resolve })
+    const ready = new Promise(resolve => { markHeld = resolve })
+    const holder = withBookLock(heldDir, 'test-hold', async () => {
+      markHeld()
+      await gate
+    })
+    await ready
+    const blocked = await request('POST', '/book/delete', { book: heldDir, confirmTitle: '占锁之书' })
+    releaseHold()
+    await holder
+    check(
+      '书架删除：书被任务占用时 409 拒绝，不移动书',
+      blocked.status === 409 && (await fileExists(join(heldDir, 'book.toml'))),
+      detail(blocked),
+    )
+    const cleanup = await request('POST', '/book/delete', { book: heldDir, confirmTitle: '占锁之书' })
+    const cleanupId = cleanup.body?.entry?.id
+    if (cleanupId) await request('POST', '/book/trash/purge', { id: cleanupId, confirmTitle: '占锁之书' })
+
+    // 工作区外的书：删除会移到本工作区 .trash；恢复后重记最近打开，重新出现在书架
+    const outsideBook = join(base, 'outside-shelf-book')
+    await scaffoldBook({ dir: outsideBook, title: '书外之书', genre: '测试', style: '测试', targetWords: 3000, chapterWords: 1000, batchSize: 3, premise: '工作区外的书。' })
+    await request('POST', '/open', { dir: outsideBook })
+    const outDel = await request('POST', '/book/delete', { book: outsideBook, confirmTitle: '书外之书' })
+    const outTrashId = outDel.body?.entry?.id
+    const outShelf = (await request('GET', '/books?all=1')).body
+    const outRestore = outTrashId ? await request('POST', '/book/trash/restore', { id: outTrashId }) : { status: 0, body: null }
+    const outBack = (await request('GET', '/books?all=1')).body
+    check(
+      '工作区外的书：删除进本工作区回收站，恢复后回到原目录并重新出现在书架',
+      ok(outDel) && Boolean(outTrashId) && outShelf?.books?.every(book => book.dir !== outsideBook) && ok(outRestore) && (await fileExists(join(outsideBook, 'book.toml'))) && outBack?.books?.some(book => book.dir === outsideBook),
+      JSON.stringify({ deleted: outDel.status, restore: outRestore.status, inShelf: outBack?.books?.some(book => book.dir === outsideBook) }),
+    )
+    // 清理这轮产生的书和回收站条目，避免影响后续
+    const outAgain = await request('POST', '/book/delete', { book: outsideBook, confirmTitle: '书外之书' })
+    if (outAgain.body?.entry?.id) await request('POST', '/book/trash/purge', { id: outAgain.body.entry.id, confirmTitle: '书外之书' })
+    const createdCleanup = shelfAfterPurge?.books?.find(book => book.title === '待删之书')
+    if (createdCleanup) await request('POST', '/book/delete', { book: createdCleanup.dir, confirmTitle: '待删之书' })
+  }
+
   // 15) 卸载：还在跑的任务一起取消
   // 14f) 建书表单的默认调用上限真的写进本书
   {
