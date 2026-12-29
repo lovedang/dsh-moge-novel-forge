@@ -94,6 +94,17 @@ try {
   forge.forgetBook(dirB)
   check('Forge.forgetBook：清掉 lastBook 与指向该书的会话缓存，其他会话保留', forge.lastBook === null && !forge.booksBySession.has('s1') && forge.booksBySession.get('s2')?.dir === dirA)
 
+  // 目录已在磁盘上失踪的回收站条目：列表如实标记，仍可按书名清除记录
+  const ghost = await moveBookToTrash({ root, dir: dirB, title: '乙书' })
+  await rm(join(bookTrashDir(root), ghost.id), { recursive: true, force: true })
+  const ghostListed = await listBookTrash(root)
+  const ghostPurged = await purgeBookFromTrash(root, ghost.id, { confirmTitle: '乙书' })
+  check(
+    '目录已不在磁盘的条目：列出 exists=false，仍可按书名清除残留记录',
+    ghostListed.count === 1 && ghostListed.items[0].exists === false && ghostPurged.existed === false && (await listBookTrash(root)).count === 0,
+    JSON.stringify({ listed: ghostListed.items, purged: ghostPurged.existed }),
+  )
+
   // list empty on missing root should not create files
   const missingRoot = join(base, 'not-created')
   const missing = await listBookTrash(missingRoot)
