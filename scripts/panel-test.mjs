@@ -1240,6 +1240,157 @@ try {
     if (createdCleanup) await request('POST', '/book/delete', { book: createdCleanup.dir, confirmTitle: '待删之书' })
   }
 
+  // 14k) 0.74.5 书架批量操作：批量归档/取消归档、批量删除/恢复/彻底删除；任一预检失败整批不动
+  {
+    const fileExists = async path => {
+      try {
+        await readFile(path)
+        return true
+      } catch {
+        return false
+      }
+    }
+    const made = async (title) => {
+      const res = await request('POST', '/create', { seed: `${title}的批量书架测试。`, title, size: 'short', mode: 'review' })
+      return res.body?.book?.dir
+    }
+    const dir1 = await made('批量甲')
+    const dir2 = await made('批量乙')
+    const archivedOf = async list => {
+      const shelf = (await request('GET', '/books?all=1')).body
+      return list.map(dir => shelf?.books?.find(book => book.dir === dir)?.archived)
+    }
+
+    const archWrong = await request('POST', '/archive-batch', { books: [dir1, join(base, 'missing-book')], archived: true })
+    check(
+      '批量归档：列表里有一本不存在时 400，其他书状态不变',
+      archWrong.status === 400 && JSON.stringify(await archivedOf([dir1, dir2])) === JSON.stringify([false, false]),
+      detail(archWrong),
+    )
+    const archOk = await request('POST', '/archive-batch', { books: [dir1, dir2], archived: true })
+    const archivedNow = await archivedOf([dir1, dir2])
+    check(
+      '批量归档：两本一起标为已归档，稿件文件仍在',
+      ok(archOk) && archOk.body?.count === 2 && archivedNow.every(value => value === true) && (await fileExists(join(dir1, 'book.toml'))) && (await fileExists(join(dir2, 'book.toml'))),
+      JSON.stringify({ result: archOk.body, archivedNow }),
+    )
+    const unarchOk = await request('POST', '/archive-batch', { books: [dir1, dir2], archived: false })
+    const unarchNow = await archivedOf([dir1, dir2])
+    check(
+      '批量取消归档：两本一起恢复为未归档，稿件文件仍在',
+      ok(unarchOk) && unarchOk.body?.count === 2 && unarchNow.every(value => value === false) && (await fileExists(join(dir1, 'book.toml'))) && (await fileExists(join(dir2, 'book.toml'))),
+      JSON.stringify({ result: unarchOk.body, unarchNow }),
+    )
+
+    const badDelete = await request('POST', '/book/delete-batch', {
+      books: [{ book: dir1, confirmTitle: '批量甲' }, { book: dir2, confirmTitle: '写错的书名' }],
+    })
+    const trashAfterBad = (await request('GET', '/book/trash')).body?.items ?? []
+    check(
+      '批量删除：任一书名不匹配时 400，整批不移动',
+      badDelete.status === 400 && (await fileExists(join(dir1, 'book.toml'))) && (await fileExists(join(dir2, 'book.toml'))) && !trashAfterBad.some(item => item.originalDir === dir1 || item.originalDir === dir2),
+      detail(badDelete),
+    )
+
+    let releaseBatchHold, markBatchHeld
+    const batchGate = new Promise(resolve => { releaseBatchHold = resolve })
+    const batchReady = new Promise(resolve => { markBatchHeld = resolve })
+    const batchHolder = withBookLock(dir2, 'batch-hold', async () => {
+      markBatchHeld()
+      await batchGate
+    })
+    await batchReady
+    const blockedDelete = await request('POST', '/book/delete-batch', {
+      books: [{ book: dir1, confirmTitle: '批量甲' }, { book: dir2, confirmTitle: '批量乙' }],
+    })
+    releaseBatchHold()
+    await batchHolder
+    const trashAfterBlocked = (await request('GET', '/book/trash')).body?.items ?? []
+    check(
+      '批量删除：其中一本被任务占用时 409，前面拿到的锁也释放、整批不移动',
+      blockedDelete.status === 409 && (await fileExists(join(dir1, 'book.toml'))) && (await fileExists(join(dir2, 'book.toml'))) && !trashAfterBlocked.some(item => item.originalDir === dir1 || item.originalDir === dir2),
+      detail(blockedDelete),
+    )
+
+    const deleted = await request('POST', '/book/delete-batch', {
+      books: [{ book: dir1, confirmTitle: '批量甲' }, { book: dir2, confirmTitle: '批量乙' }],
+    })
+    const movedIds = (deleted.body?.moved ?? []).map(entry => entry.id)
+    const trashAfterDelete = (await request('GET', '/book/trash')).body ?? {}
+    const trashDir = trashAfterDelete.dir
+    const shelfAfterDelete = (await request('GET', '/books?all=1')).body ?? {}
+    check(
+      '批量删除：两本一起移入回收站，调用后即从书架消失',
+      ok(deleted) &&
+        deleted.body?.count === 2 &&
+        !(await fileExists(join(dir1, 'book.toml'))) &&
+        !(await fileExists(join(dir2, 'book.toml'))) &&
+        movedIds.length === 2 &&
+        movedIds.every(id => (trashAfterDelete.items ?? []).some(item => item.id === id && item.exists)) &&
+        !(shelfAfterDelete.books ?? []).some(book => book.dir === dir1 || book.dir === dir2),
+      JSON.stringify({ result: deleted.body, movedIds }),
+    )
+
+    await mkdir(dir1, { recursive: true })
+    await writeFile(join(dir1, 'blocker.txt'), '原目录被占用')
+    const restoreConflict = await request('POST', '/book/trash/restore-batch', { ids: movedIds })
+    const afterRestoreConflict = (await request('GET', '/book/trash')).body?.items ?? []
+    check(
+      '批量恢复：其中一本原目录被占用时 400，整批不搬回',
+      restoreConflict.status === 400 &&
+        (await fileExists(join(dir1, 'blocker.txt'))) &&
+        !(await fileExists(join(dir2, 'book.toml'))) &&
+        movedIds.length === 2 &&
+        movedIds.every(id => afterRestoreConflict.some(item => item.id === id && item.exists)),
+      detail(restoreConflict),
+    )
+    await rm(dir1, { recursive: true, force: true })
+    const restoredBatch = await request('POST', '/book/trash/restore-batch', { ids: movedIds })
+    const shelfAfterRestore = (await request('GET', '/books?all=1')).body ?? {}
+    check(
+      '批量恢复：两本一起回到原目录，并重新出现在书架',
+      ok(restoredBatch) &&
+        restoredBatch.body?.count === 2 &&
+        (await fileExists(join(dir1, 'book.toml'))) &&
+        (await fileExists(join(dir2, 'book.toml'))) &&
+        [dir1, dir2].every(dir => (shelfAfterRestore.books ?? []).some(book => book.dir === dir)),
+      JSON.stringify({ result: restoredBatch.body, books: (shelfAfterRestore.books ?? []).filter(book => book.dir === dir1 || book.dir === dir2).map(book => book.title) }),
+    )
+
+    const deletedAgain = await request('POST', '/book/delete-batch', {
+      books: [{ book: dir1, confirmTitle: '批量甲' }, { book: dir2, confirmTitle: '批量乙' }],
+    })
+    const idsAgain = (deletedAgain.body?.moved ?? []).map(entry => entry.id)
+    const wrongPurge = await request('POST', '/book/trash/purge-batch', {
+      items: [{ id: idsAgain[0], confirmTitle: '批量甲' }, { id: idsAgain[1], confirmTitle: '写错的书名' }],
+    })
+    const afterWrongPurge = (await request('GET', '/book/trash')).body?.items ?? []
+    check(
+      '批量彻底删除：任一书名不匹配时 400，整批保留',
+      wrongPurge.status === 400 &&
+        idsAgain.length === 2 &&
+        idsAgain.every(id => afterWrongPurge.some(item => item.id === id && item.exists)) &&
+        Boolean(trashDir) &&
+        (await fileExists(join(trashDir, idsAgain[0], 'book.toml'))) &&
+        (await fileExists(join(trashDir, idsAgain[1], 'book.toml'))),
+      detail(wrongPurge),
+    )
+    const purgedBatch = await request('POST', '/book/trash/purge-batch', {
+      items: [{ id: idsAgain[0], confirmTitle: '批量甲' }, { id: idsAgain[1], confirmTitle: '批量乙' }],
+    })
+    const afterPurge = (await request('GET', '/book/trash')).body?.items ?? []
+    check(
+      '批量彻底删除：书名全部匹配后条目与回收站目录一起清掉',
+      ok(purgedBatch) &&
+        purgedBatch.body?.count === 2 &&
+        idsAgain.every(id => !afterPurge.some(item => item.id === id)) &&
+        Boolean(trashDir) &&
+        !(await fileExists(join(trashDir, idsAgain[0], 'book.toml'))) &&
+        !(await fileExists(join(trashDir, idsAgain[1], 'book.toml'))),
+      JSON.stringify({ result: purgedBatch.body, remaining: afterPurge.filter(item => idsAgain.includes(item.id)) }),
+    )
+  }
+
   // 15) 卸载：还在跑的任务一起取消
   // 14f) 建书表单的默认调用上限真的写进本书
   {
